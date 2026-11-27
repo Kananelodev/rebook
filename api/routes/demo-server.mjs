@@ -1,0 +1,187 @@
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import {
+  AccountError, createDemoAccounts, requireBusinessRole,
+} from "../domains/accounts/demo-accounts.ts";
+import {
+  BookingError, requestBooking, acceptBooking, approveShootPlan,
+  approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
+} from "../domains/marketplace/booking.ts";
+import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
+
+const businessId = "demo-dlamini-car-wash";
+const brief = { id: "car-wash-brief", businessId, status: "approved" };
+const offer = {
+  id: "car-wash-photos", creatorId: "demo-thando", feeCents: 50000,
+  currency: "ZAR", scope: "Car-wash photos", usageRights: "Car-wash website and social pages",
+};
+
+const bookingActions = new Map([
+  ["accept", (booking, actor) => acceptBooking(booking, actor)],
+  ["approve-plan", (booking, actor) => approveShootPlan(booking, actor)],
+  ["review-work", (booking, actor, body) => approveWorkForDelivery(booking, body.fileRef, actor)],
+  ["deliver", (booking, actor, body) => deliver(booking, { id: randomUUID(), fileRef: body.fileRef }, actor)],
+  ["request-changes", (booking, actor, body) => requestChanges(booking, body.note, actor)],
+  ["approve", (booking, actor) => approve(booking, actor)],
+]);
+const errorStatus = {
+  UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_TRANSITION: 409, TERMS_LOCKED: 409,
+  CONFLICT: 409, EXPIRED: 410, INACTIVE: 409, INVALID_TOKEN: 422, VALIDATION: 422,
+};
+
+async function readFields(request, required) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > 4096) throw new BookingError("VALIDATION", "Request body is too large.");
+    chunks.push(chunk);
+  }
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString());
+  } catch {
+    throw new BookingError("VALIDATION", "Send a JSON request body.");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new BookingError("VALIDATION", "Send a JSON object.");
+  }
+  for (const [field, type] of Object.entries(required)) {
+    if (typeof body[field] !== type ||
+        (type === "string" && (!body[field].trim() || body[field].length > 512))) {
+      throw new BookingError("VALIDATION", `Invalid ${field}.`);
+    }
+  }
+  return body;
+}
+
+export function createDemoServer() {
+  const accounts = createDemoAccounts("demo");
+  const redemptions = new DemoRedemptions();
+  const bookings = new Map();
+  const campaigns = new Map();
+  const purchases = new Map();
+
+  async function route(request) {
+    const path = new URL(request.url, "http://localhost").pathname;
+    const method = request.method;
+    const authorization = request.headers.authorization;
+    const actor = () => accounts.authenticate(authorization);
+    if (method === "GET" && path === "/demo/profiles") return [200, accounts.listProfiles()];
+    if (method === "POST" && path === "/demo/sessions") {
+      return [201, accounts.signIn((await readFields(request, { userId: "string" })).userId)];
+    }
+    if (method === "DELETE" && path === "/demo/sessions") {
+      accounts.signOut(authorization);
+      return [204];
+    }
+
+    if (method === "POST" && path === "/demo/bookings") {
+      const signedIn = actor();
+      const { deadline } = await readFields(request, { deadline: "string" });
+      const booking = requestBooking({ id: randomUUID(), offer, brief, deadline, mentorId: "demo-naledi" }, signedIn);
+      bookings.set(booking.id, booking);
+      return [201, booking];
+    }
+    const bookingPath = /^\/demo\/bookings\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+    if (bookingPath) {
+      const signedIn = actor();
+      const [, id, action] = bookingPath;
+      if (!bookings.has(id)) return [404, { code: "NOT_FOUND" }];
+      if (method === "GET" && !action) return [200, viewTerms(bookings.get(id), signedIn)];
+      if (method === "POST" && bookingActions.has(action)) {
+        const fields = action === "deliver" || action === "review-work" ? { fileRef: "string" }
+          : action === "request-changes" ? { note: "string" } : null;
+        const body = fields ? await readFields(request, fields) : undefined;
+        const updated = bookingActions.get(action)(bookings.get(id), signedIn, body);
+        bookings.set(id, updated);
+        return [200, updated];
+      }
+      if (method === "POST" && action === "campaign") {
+        const booking = bookings.get(id);
+        requireBusinessRole(signedIn, booking.businessId, "manager");
+        if (booking.status !== "approved") {
+          throw new BookingError("INVALID_TRANSITION", "The business must approve the booking first.");
+        }
+        if (campaigns.has(id)) return [200, campaigns.get(id)];
+        const now = Date.now();
+        const campaign = {
+          id, bookingId: id, businessId: booking.businessId, lane: "production",
+          startsAt: now, endsAt: now + 60 * 60 * 1000, bonusCents: 0, bonusCapCents: 0,
+        };
+        redemptions.registerCampaign(campaign);
+        campaigns.set(id, campaign);
+        purchases.set(id, new Map());
+        return [201, campaign];
+      }
+    }
+
+    const campaignPath = /^\/demo\/campaigns\/([^/]+)\/(tokens|shown|confirm|results)$/.exec(path);
+    if (campaignPath) {
+      const [, id, action] = campaignPath;
+      if (method === "POST" && action === "tokens") return [201, redemptions.issueToken(id)];
+      if (method === "POST" && action === "shown") {
+        const { token } = await readFields(request, { token: "string" });
+        redemptions.markShown(id, token);
+        return [204];
+      }
+      if (method === "POST" && action === "confirm") {
+        const signedIn = actor();
+        const { token, saleCents } = await readFields(request, { token: "string", saleCents: "number" });
+        const result = redemptions.confirm({ campaignId: id, token, saleCents }, signedIn);
+        purchases.get(id).set(result.id, result);
+        return [200, result];
+      }
+      if (method === "GET" && action === "results") {
+        const signedIn = actor();
+        if (!campaigns.has(id)) return [404, { code: "NOT_FOUND" }];
+        requireBusinessRole(signedIn, campaigns.get(id).businessId, "manager");
+        const confirmed = [...purchases.get(id).values()];
+        const booking = bookings.get(id);
+        const feePerSideCents = Math.round(booking.terms.feeCents / 10);
+        const creatorPoolCents = booking.terms.feeCents - feePerSideCents;
+        const mentorShareCents = Math.round(creatorPoolCents / 5);
+        return [200, {
+          confirmedCount: confirmed.length,
+          attributedSalesCents: confirmed.reduce((sum, purchase) => sum + purchase.saleCents, 0),
+          unconfirmedShownCount: redemptions.countUnconfirmedShown(id),
+          redemptions: confirmed,
+          settlement: {
+            status: "simulated",
+            currency: booking.terms.currency,
+            businessChargeCents: booking.terms.feeCents + feePerSideCents,
+            creatorPoolCents,
+            creatorNetCents: creatorPoolCents - mentorShareCents,
+            mentorShareCents,
+            platformFeeCents: feePerSideCents * 2,
+          },
+        }];
+      }
+    }
+    return [404, { code: "NOT_FOUND" }];
+  }
+
+  return createServer(async (request, response) => {
+    try {
+      const [status, body] = await route(request);
+      response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(status === 204 ? undefined : JSON.stringify(body));
+    } catch (error) {
+      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError;
+      if (!known) console.error(error);
+      response.writeHead(known ? errorStatus[error.code] : 500, {
+        "content-type": "application/json", "cache-control": "no-store",
+      });
+      response.end(JSON.stringify(known
+        ? { code: error.code, message: error.message }
+        : { code: "INTERNAL_ERROR" }));
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  createDemoServer().listen(3000, "127.0.0.1", () => {
+    console.log("Rebook demo API listening on http://127.0.0.1:3000");
+  });
+}
