@@ -25,3 +25,18 @@ Errors are `BookingError` with a `code` for routes to map:
 `FORBIDDEN` → 403, `INVALID_TRANSITION` / `TERMS_LOCKED` → 409, `VALIDATION` → 422.
 
 Tests: `tests/unit/marketplace/booking.test.ts` (`npm test`).
+
+## Team Brief v2 handoff
+
+For the mentored demo, assign Naledi as mentor from trusted server data when
+requesting Thando's booking. The booking view exposes the assigned mentor to
+the manager and creator. After the creator accepts, the assigned mentor
+approves the shoot plan, then reviews a specific immutable upload reference.
+The creator delivers that reviewed file. If the business requests revisions,
+the mentor reviews the revised work before the creator can redeliver.
+Only the business manager gives final approval.
+
+D2 supplies the signed-in actor. D7 should register a campaign only after
+reading an approved booking from the server, using its booking and business
+IDs. Keep payment holds and settlement in the payments flow. This module
+supplies domain operations for the app to persist and expose.
