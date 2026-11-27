@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 export interface CashierActor {
   userId: string;
@@ -11,26 +11,32 @@ export interface Campaign {
   businessId: string;
   startsAt: number;
   endsAt: number;
+  lane: "production" | "influencer";
   bonusCents: number;
   bonusCapCents: number;
 }
 
 export interface Redemption {
+  id: string;
   campaignId: string;
   bookingId: string;
   confirmedBy: string;
   confirmedAt: number;
   saleCents: number;
   bonusCents: number;
+  businessBonusChargeCents: number;
+  creatorBonusEarningsCents: number;
+  platformBonusFeeCents: number;
 }
 
 interface TokenRecord {
   campaignId: string;
   expiresAt: number;
+  shownAt?: number;
   redemption?: Redemption;
 }
 
-type ErrorCode = "FORBIDDEN" | "INACTIVE" | "INVALID_TOKEN" | "EXPIRED" | "USED" | "VALIDATION";
+type ErrorCode = "FORBIDDEN" | "INACTIVE" | "INVALID_TOKEN" | "EXPIRED" | "CONFLICT" | "VALIDATION";
 
 export class RedemptionError extends Error {
   readonly code: ErrorCode;
@@ -64,6 +70,9 @@ export class DemoRedemptions {
       !Number.isSafeInteger(campaign.endsAt) ||
       campaign.startsAt >= campaign.endsAt ||
       !validCents(campaign.bonusCents) || !validCents(campaign.bonusCapCents) ||
+      (campaign.lane !== "production" && campaign.lane !== "influencer") ||
+      (campaign.lane === "production" && (campaign.bonusCents !== 0 || campaign.bonusCapCents !== 0)) ||
+      !Number.isSafeInteger(campaign.bonusCents + Math.round(campaign.bonusCents / 10)) ||
       this.campaigns.has(campaign.id)
     ) {
       throw new RedemptionError("VALIDATION", "Invalid or duplicate campaign.");
@@ -77,6 +86,22 @@ export class DemoRedemptions {
     const expiresAt = Math.min(campaign.endsAt, now + 5 * 60_000);
     this.tokens.set(tokenDigest(token), { campaignId, expiresAt });
     return { token, expiresAt };
+  }
+
+  /** Record that the shopper presented a token. No sale or bonus is recorded. */
+  markShown(campaignId: string, token: string, now = Date.now()): void {
+    const record = this.findToken(campaignId, token);
+    if (record.expiresAt <= now) {
+      throw new RedemptionError("EXPIRED", "This token has expired.");
+    }
+    record.shownAt ??= now;
+  }
+
+  countUnconfirmedShown(campaignId: string): number {
+    return Array.from(this.tokens.values()).filter(
+      (record) => record.campaignId === campaignId &&
+        record.shownAt !== undefined && !record.redemption,
+    ).length;
   }
 
   confirm(
@@ -93,15 +118,12 @@ export class DemoRedemptions {
     if (!validCents(input.saleCents) || input.saleCents === 0) {
       throw new RedemptionError("VALIDATION", "Enter a positive amount in whole cents.");
     }
-    if (!/^[A-Za-z0-9_-]{32}$/.test(input.token)) {
-      throw new RedemptionError("INVALID_TOKEN", "This token is invalid for the campaign.");
-    }
-    const record = this.tokens.get(tokenDigest(input.token));
-    if (!record || record.campaignId !== campaign.id) {
-      throw new RedemptionError("INVALID_TOKEN", "This token is invalid for the campaign.");
-    }
+    const record = this.findToken(campaign.id, input.token);
     if (record.redemption) {
-      throw new RedemptionError("USED", "This purchase has already been confirmed.");
+      if (record.redemption.saleCents !== input.saleCents) {
+        throw new RedemptionError("CONFLICT", "This purchase was confirmed with a different amount.");
+      }
+      return { ...record.redemption };
     }
     if (record.expiresAt <= now) {
       throw new RedemptionError("EXPIRED", "This token has expired.");
@@ -112,17 +134,32 @@ export class DemoRedemptions {
     const bonusCents = campaign.bonusCents <= campaign.bonusCapCents - awarded
       ? campaign.bonusCents
       : 0;
+    const feePerSideCents = Math.round(bonusCents / 10);
     const redemption = {
+      id: randomUUID(),
       campaignId: campaign.id,
       bookingId: campaign.bookingId,
       confirmedBy: actor.userId,
       confirmedAt: now,
       saleCents: input.saleCents,
       bonusCents,
+      businessBonusChargeCents: bonusCents + feePerSideCents,
+      creatorBonusEarningsCents: bonusCents - feePerSideCents,
+      platformBonusFeeCents: 2 * feePerSideCents,
     };
     record.redemption = redemption;
     this.awardedCents.set(campaign.id, awarded + bonusCents);
     return { ...redemption };
+  }
+
+  private findToken(campaignId: string, token: string): TokenRecord {
+    const record = typeof token === "string" && /^[A-Za-z0-9_-]{32}$/.test(token)
+      ? this.tokens.get(tokenDigest(token))
+      : undefined;
+    if (!record || record.campaignId !== campaignId) {
+      throw new RedemptionError("INVALID_TOKEN", "This token is invalid for the campaign.");
+    }
+    return record;
   }
 
   private activeCampaign(campaignId: string, now: number): Campaign {

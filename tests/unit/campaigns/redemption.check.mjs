@@ -11,7 +11,7 @@ function setup() {
   const service = new DemoRedemptions();
   const campaign = {
     id: "weekend", bookingId: "booking", businessId: "bakery",
-    startsAt: 1000, endsAt: 500000, bonusCents: 2000, bonusCapCents: 4500,
+    lane: "influencer", startsAt: 1000, endsAt: 500000, bonusCents: 2000, bonusCapCents: 4500,
   };
   service.registerCampaign(campaign);
   service.registerCampaign({ ...campaign, id: "weekday" });
@@ -22,11 +22,17 @@ test("confirmed purchase is attributed once", () => {
   const service = setup();
   const { token } = service.issueToken("weekend", 1000);
   const purchase = { campaignId: "weekend", token, saleCents: 8000 };
-  assert.deepEqual(service.confirm(purchase, cashier, 2000), {
+  const { id, ...fields } = service.confirm(purchase, cashier, 2000);
+  assert.ok(id);
+  assert.deepEqual(fields, {
     campaignId: "weekend", bookingId: "booking", confirmedBy: "cashier",
     confirmedAt: 2000, saleCents: 8000, bonusCents: 2000,
+    businessBonusChargeCents: 2200, creatorBonusEarningsCents: 1800, platformBonusFeeCents: 400,
   });
-  assert.throws(() => service.confirm(purchase, cashier, 3000), { code: "USED" });
+  assert.deepEqual(service.confirm(purchase, cashier, 600000), service.confirm(purchase, cashier, 2000));
+  assert.throws(() => service.confirm({ ...purchase, saleCents: 9000 }, cashier, 3000), {
+    code: "CONFLICT",
+  });
 });
 
 test("rejects the wrong business, role, campaign and purchase amount", () => {
@@ -68,4 +74,21 @@ test("keeps attribution after the remaining budget cannot cover a full bonus", a
   }));
   assert.deepEqual(results.map((result) => result.bonusCents), [2000, 2000, 0]);
   assert.equal(results.reduce((total, result) => total + result.saleCents, 0), 24000);
+});
+
+test("production attribution has no bonus and shown tokens remain visible until confirmed", () => {
+  const service = setup();
+  service.registerCampaign({
+    id: "production", bookingId: "booking-2", businessId: "bakery", lane: "production",
+    startsAt: 1000, endsAt: 500000, bonusCents: 0, bonusCapCents: 0,
+  });
+  const { token } = service.issueToken("production", 1000);
+  service.markShown("production", token, 2000);
+  service.markShown("production", token, 2100);
+  assert.equal(service.countUnconfirmedShown("production"), 1);
+  const result = service.confirm({ campaignId: "production", token, saleCents: 8000 }, cashier, 3000);
+  assert.equal(result.businessBonusChargeCents, 0);
+  assert.equal(result.creatorBonusEarningsCents, 0);
+  assert.equal(result.platformBonusFeeCents, 0);
+  assert.equal(service.countUnconfirmedShown("production"), 0);
 });

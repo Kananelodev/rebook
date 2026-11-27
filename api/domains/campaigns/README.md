@@ -8,10 +8,17 @@ Create one `DemoRedemptions` instance on the server. Register a campaign from an
 approved D6 booking and agreed bonus terms. Resolve the public offer code to
 the campaign ID server-side before issuing a token. Confirm with the authenticated
 D2 actor and pass the returned attribution to D8. The actor and campaign terms
-must come from the server. A second confirmation returns a `USED` conflict and
-creates no additional attribution. Amounts are integer cents and times are
+must come from the server. A matching retry returns the original
+confirmation, including after the token expires. Changing the amount on a
+confirmed token returns `CONFLICT`. Amounts are integer cents and times are
 epoch milliseconds. An eligible purchase that would exceed the cap receives
-zero bonus.
+zero bonus. Production campaigns always have zero bonus. Influencer bonuses
+charge the buyer 10% extra and deduct 10% from creator earnings, with each fee
+rounded to a whole cent. The cap applies to the agreed bonus before fees.
+Report shown-but-unconfirmed tokens separately from confirmed sales. Have the
+shopper flow call `markShown` on presentation, and have the cashier flow keep
+a request visibly pending until the server acknowledges it. Deduplicate D8 totals by the
+returned redemption ID.
 
 Run the domain checks from the repository root with Node 24:
 
