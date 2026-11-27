@@ -5,7 +5,6 @@ Team FORGE hackathon build: Academy → Creator storefront → SMME booking → 
 - Analysis: [`docs/rebook/system-analysis.md`](docs/rebook/system-analysis.md)
 - Design & layout: [`docs/rebook/system-design.md`](docs/rebook/system-design.md)
 - Pilot proposal (P5): [`docs/rebook/pilot-proposal.md`](docs/rebook/pilot-proposal.md)
-- Pilot proposal (P5): [`docs/rebook/pilot-proposal.md`](docs/rebook/pilot-proposal.md)
 
 ## Layout
 | Path | Responsibility |
