@@ -87,3 +87,18 @@ you open in the browser. The popup flow does not use a registered redirect URI.
 Set `GOOGLE_CLIENT_ID` in Render's API environment or in your local `.env`.
 Rebook verifies the Google credential on the API and creates its own session.
 Existing email/password accounts continue signing in with their password.
+
+### Creator onboarding and review
+
+Get each reviewer’s `userId` from `/api/auth/me` while signed in to a regular
+Rebook account. Set the comma-separated IDs in `CREATOR_REVIEWER_IDS` and set
+`CREATOR_REVIEW_ENABLED=1` on the API. Creators can open the Q&A from Creator Hub.
+Reviewers open `/app/review-queue`. Demo profiles cannot act as reviewers.
+
+Creators can prepare private drafts, then request approval with a sample. Existing
+public work stays accessible. When enabled, new publishing by regular creators
+requires approval. Vault uploads still use the existing file and quota limits.
+Reviewers can send opted-in MP4 or WebM samples to Gemini for timestamped transcript
+segments, English translation and suggested flags. Reviewers make all decisions
+and can review manually when Gemini is unavailable. Video samples stay private;
+public portfolio items are still images.

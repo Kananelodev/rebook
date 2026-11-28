@@ -4,7 +4,7 @@
  */
 export interface AiClient {
   readonly enabled: boolean;
-  generateJson(prompt: string, schema: object): Promise<unknown>;
+  generateJson(prompt: string, schema: object, media?: { mimeType: string; data: string }): Promise<unknown>;
 }
 
 export interface GeminiOptions {
@@ -41,7 +41,7 @@ export function createGeminiClient(options: GeminiOptions, log: (message: string
 
   return {
     enabled,
-    async generateJson(prompt, schema) {
+    async generateJson(prompt, schema, media) {
       if (!enabled) throw new AiUnavailable("AI is turned off.");
       client ??= import("@google/genai").then(({ GoogleGenAI }) => new GoogleGenAI({ apiKey: options.apiKey }));
       const ai = await client;
@@ -58,7 +58,7 @@ export function createGeminiClient(options: GeminiOptions, log: (message: string
           const response = await Promise.race([
             ai.models.generateContent({
               model,
-              contents: prompt,
+              contents: media ? [{ inlineData: media }, { text: prompt }] : prompt,
               config: {
                 responseMimeType: "application/json",
                 // Standard JSON Schema (lowercase types); validated again by the caller.

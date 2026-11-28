@@ -14,12 +14,12 @@ const quietLog = { warn() {}, error: console.error };
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
-async function startApp(t, { demoMode = true, overrides = {} } = {}) {
+async function startApp(t, { demoMode = true, overrides = {}, ai = disabledAi } = {}) {
   const db = openDb(":memory:");
   const store = createMemoryStore();
   await seed(db, store);
   const config = loadConfig({ demoMode, webDist: "does-not-exist", ...overrides });
-  const server = createApp({ config, db, store, ai: disabledAi, log: quietLog });
+  const server = createApp({ config, db, store, ai, log: quietLog });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -329,4 +329,48 @@ test("Google sign-in uses the public client ID and requires a credential before 
   assert.equal((await visitor.get("/api/config")).googleClientId, googleClientId);
   await visitor.post("/api/auth/google", { subject: "unverified", accountType: "creator" }, 422);
   await visitor.get("/api/auth/me", 401);
+});
+
+test("creator review keeps a video private and only a reviewer can unlock publishing", async (t) => {
+  const reviewerIds = [];
+  const { client } = await startApp(t, {
+    overrides: { creatorReviewEnabled: true, reviewerIds },
+    ai: {
+      enabled: true,
+      async generateJson(_prompt, _schema, media) {
+        assert.equal(media.mimeType, "video/mp4");
+        return { segments: [{ timestamp: "00:03", original: "Sawubona", english: "Hello", uncertainty: "", flag: "" }] };
+      },
+    },
+  });
+  const creator = client();
+  const reviewer = client();
+  const visitor = client();
+  const credentials = { password: "a-good-password", displayName: "Test user" };
+  await creator.post("/api/auth/signup", { ...credentials, email: "creator@example.com", accountType: "creator" }, 201);
+  const reviewerAccount = await reviewer.post("/api/auth/signup", { ...credentials, email: "reviewer@example.com", accountType: "client" }, 201);
+  reviewerIds.push(reviewerAccount.userId);
+  await creator.put("/api/hub/profile", { handle: "test-creator", displayName: "Test user", discipline: "Video" });
+  await creator.post("/api/hub/publish", { published: true }, 403);
+  const sample = Buffer.from("0000ftypisom");
+  const asset = await creator.upload("/api/vault/assets?filename=sample.mp4", sample);
+  const review = await creator.post("/api/creator-review", {
+    craft: "Video", goal: "Build a portfolio", offer: "Film promotional clips",
+    rulesAccepted: true, assetId: asset.id, aiConsent: true,
+  }, 201);
+  assert.equal(review.status, "pending");
+  await visitor.get("/api/public/creators/test-creator", 404);
+  await creator.get("/api/creator-review/queue", 403);
+  const path = `/api/creator-review/queue/${review.id}`;
+  await visitor.get(`${path}/sample`, 401);
+  assert.deepEqual(await reviewer.get(`${path}/sample`), sample);
+  const analyzed = await reviewer.post(`${path}/analyze`);
+  assert.equal(analyzed.analysis[0].english, "Hello");
+  assert.equal(analyzed.status, "pending");
+  await creator.post(`${path}/decision`, { status: "approved" }, 403);
+  await reviewer.post(`${path}/decision`, { status: "approved" }, 204);
+  await reviewer.get(`${path}/sample`, 404);
+  assert.equal((await creator.get("/api/creator-review")).status, "approved");
+  await creator.post("/api/hub/publish", { published: true });
+  assert.deepEqual((await visitor.get("/api/public/creators/test-creator")).items, []);
 });

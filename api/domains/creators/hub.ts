@@ -12,7 +12,7 @@ import type { BlobStore } from "../../adapters/storage.ts";
 import { type Actor, requireRole } from "../accounts/accounts.ts";
 import { imageType, type Vault } from "../vault/vault.ts";
 
-type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT";
+type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT" | "FORBIDDEN";
 
 export class HubError extends Error {
   readonly code: ErrorCode;
@@ -149,7 +149,13 @@ export async function publicCopy(content: Buffer): Promise<Buffer> {
 }
 export const publicMediaUrl = (itemId: string) => `/api/public/media/${itemId}`;
 
-export function createHub(db: Db, store: BlobStore, vault: Vault) {
+export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnabled = false } = {}) {
+  function requirePublishingReview(actor: Actor) {
+    if (!reviewEnabled || db.prepare("SELECT is_demo FROM users WHERE id = ?").get(actor.userId)?.is_demo) return;
+    if (!db.prepare("SELECT 1 FROM creator_reviews WHERE creator_id = ? AND status = 'approved'").get(actor.userId)) {
+      throw new HubError("FORBIDDEN", "Complete creator review before publishing.");
+    }
+  }
   function profileRow(userId: string) {
     return db.prepare("SELECT * FROM creator_profiles WHERE user_id = ?").get(userId);
   }
@@ -254,6 +260,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
     setProfilePublished(actor: Actor, published: unknown, now = new Date()): Profile {
       const row = requireProfile(actor);
       const value = bool(published, "the profile is public");
+      if (value) requirePublishingReview(actor);
       if (value && !String(row.discipline).trim()) {
         throw new HubError("VALIDATION", "Add your discipline before publishing.");
       }
@@ -275,7 +282,10 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
       if (!contentType) throw new HubError("VALIDATION", "Portfolio items must be PNG, JPEG, WebP or GIF images.");
       const id = randomUUID();
       const position = Number(db.prepare("SELECT COUNT(*) AS n FROM portfolio_items WHERE creator_id = ?").get(actor.userId)!.n);
-      if (publish) await publishCopy(actor, id, vaultAssetId);
+      if (publish) {
+        requirePublishingReview(actor);
+        await publishCopy(actor, id, vaultAssetId);
+      }
       db.prepare(`INSERT INTO portfolio_items (id, creator_id, vault_asset_id, title, caption, content_type,
         published, permission_confirmed_at, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, vaultAssetId, title, caption, contentType, publish ? 1 : 0,
@@ -296,6 +306,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
       if (permissionConfirmed !== true) {
         throw new HubError("VALIDATION", "Confirm you have permission to publish this work.");
       }
+      requirePublishingReview(actor);
       await publishCopy(actor, id, String(row.vault_asset_id));
       db.prepare("UPDATE portfolio_items SET published = 1, permission_confirmed_at = ? WHERE id = ?")
         .run(now.toISOString(), id);
@@ -328,6 +339,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
       const values = serviceInput(input);
       const id = randomUUID();
       const published = input.published === true;
+      if (published) requirePublishingReview(actor);
       db.prepare(`INSERT INTO services (id, creator_id, title, description, price_cents, currency, deliverables,
         usage_rights, turnaround_days, published, created_at) VALUES (?, ?, ?, ?, ?, 'ZAR', ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, values.title, values.description, values.priceCents, values.deliverables,
@@ -347,7 +359,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
 
     setServicePublished(actor: Actor, id: string, published: unknown): Service {
       ownedService(actor, id);
-      db.prepare("UPDATE services SET published = ? WHERE id = ?").run(bool(published, "the service is public") ? 1 : 0, id);
+      const value = bool(published, "the service is public");
+      if (value) requirePublishingReview(actor);
+      db.prepare("UPDATE services SET published = ? WHERE id = ?").run(value ? 1 : 0, id);
       return toService(ownedService(actor, id));
     },
 

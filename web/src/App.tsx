@@ -10,6 +10,7 @@ import { Home } from "./features/home/Home.tsx";
 import { VaultPage } from "./features/vault/VaultPage.tsx";
 import { Directory } from "./features/creator-hub/Directory.tsx";
 import { PublicHubPage } from "./features/creator-hub/PublicHubPage.tsx";
+import { CreatorReview, ReviewQueue } from "./features/creator-hub/CreatorReview.tsx";
 import { HubEditor } from "./features/creator-hub/HubEditor.tsx";
 import { StudioPage } from "./features/studio-ai/StudioPage.tsx";
 import { DraftPage } from "./features/studio-ai/DraftPage.tsx";
@@ -45,6 +46,8 @@ export function App() {
             <Route path="app" element={<RequireAuth><AppShell /></RequireAuth>}>
               <Route index element={<Home />} />
               <Route path="vault" element={<VaultPage />} />
+              <Route path="creator-review" element={<CreatorReview />} />
+              <Route path="review-queue" element={<ReviewQueue />} />
               <Route path="hub" element={<HubEditor />} />
               <Route path="studio" element={<StudioPage />} />
               <Route path="studio/:id" element={<DraftPage />} />
