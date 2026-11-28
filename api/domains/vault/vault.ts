@@ -56,6 +56,22 @@ export function createDemoVault() {
       return { ...metadata };
     },
 
+    exportForOwner(actor: Actor) {
+      requireRole(actor, "creator");
+      return {
+        format: "rebook-vault-archive",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        assets: [...assets.values()]
+          .filter(({ ownerId }) => ownerId === actor.userId)
+          .map(({ metadata, content }) => ({
+            ...metadata,
+            encoding: "base64",
+            content: content.toString("base64"),
+          })),
+      };
+    },
+
     findForOwner(actor: Actor, id: string) {
       requireRole(actor, "creator");
       const asset = assets.get(id);

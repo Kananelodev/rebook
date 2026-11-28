@@ -139,4 +139,30 @@ test("the Creator Vault preserves original bytes and only serves them to the own
   assert.match(download.headers.get("content-disposition"), /^attachment/);
   assert.equal(download.headers.get("cache-control"), "no-store");
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), raw);
+
+  const secondOriginal = Buffer.from([0, 255, 13, 10]);
+  const secondUpload = await upload(owner, secondOriginal);
+  const otherUpload = await upload(otherCreator, Buffer.from("private to Naledi"));
+  assert.equal(secondUpload.status, 201);
+  assert.equal(otherUpload.status, 201);
+  const secondMetadata = await secondUpload.json();
+  const otherMetadata = await otherUpload.json();
+  const exportUrl = base + "/vault/export";
+  assert.equal((await fetch(exportUrl)).status, 401);
+  assert.equal((await fetch(exportUrl, { headers: { authorization: cashier } })).status, 403);
+
+  const exported = await fetch(exportUrl, { headers: { authorization: owner } });
+  assert.equal(exported.status, 200);
+  assert.equal(exported.headers.get("cache-control"), "no-store");
+  assert.match(exported.headers.get("content-disposition"), /attachment.*rebook-vault\.json/);
+  const archive = await exported.json();
+  assert.equal(archive.format, "rebook-vault-archive");
+  assert.equal(archive.version, 1);
+  assert.deepEqual(archive.assets, [
+    { ...metadata, encoding: "base64", content: raw.toString("base64") },
+    { ...secondMetadata, encoding: "base64", content: secondOriginal.toString("base64") },
+  ]);
+  const otherExport = await fetch(exportUrl, { headers: { authorization: otherCreator } });
+  assert.equal(otherExport.status, 200);
+  assert.deepEqual((await otherExport.json()).assets.map(({ id }) => id), [otherMetadata.id]);
 });

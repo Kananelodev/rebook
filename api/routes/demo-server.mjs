@@ -98,6 +98,14 @@ export function createDemoServer() {
       return [201, vault.save(signedIn, url.searchParams.get("filename") ?? "", content)];
     }
 
+    if (method === "GET" && path === "/demo/vault/export") {
+      const archive = vault.exportForOwner(actor());
+      return [200, archive, {
+        "content-disposition": 'attachment; filename="rebook-vault.json"',
+        "x-content-type-options": "nosniff",
+      }];
+    }
+
     const assetPath = /^\/demo\/vault\/assets\/([^/]+)(\/download)?$/.exec(path);
     if (method === "GET" && assetPath) {
       const asset = vault.findForOwner(actor(), assetPath[1]);

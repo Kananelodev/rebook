@@ -51,6 +51,13 @@ Sign in as a creator and use these endpoints with the session's bearer token.
 | Upload original | `POST /demo/vault/assets?filename=original.png` with `Content-Type: application/octet-stream` and the raw file bytes |
 | Retrieve metadata | `GET /demo/vault/assets/:id` |
 | Download original | `GET /demo/vault/assets/:id/download` |
+| Export your Vault | `GET /demo/vault/export` |
+
+The export downloads `rebook-vault.json`. Each entry includes the asset's
+metadata and original file bytes in its base64 `content` field. Decode that
+field to recover the file and compare its SHA-256 with the recorded hash.
+The archive is only available to the signed-in creator and includes only
+their files.
 
 The upload response includes the asset ID, filename, size, upload time and
 server-computed SHA-256 hash. Assets are private to their uploader. The
