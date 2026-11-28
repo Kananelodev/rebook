@@ -16,6 +16,7 @@ import { createStudio } from "./domains/studio/studio.ts";
 import { createBookingStore } from "./domains/marketplace/store.ts";
 import { createJobs } from "./domains/marketplace/jobs.ts";
 import { createReviews } from "./domains/marketplace/reviews.ts";
+import { createMatching } from "./domains/marketplace/matching.ts";
 import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
 import { createRouter, errorStatus, HttpError, parseCookies } from "./http.mjs";
 import { authRoutes, sessionCookieName } from "./routes/auth.mjs";
@@ -27,7 +28,7 @@ import { bookingRoutes } from "./routes/bookings.mjs";
 import { trustRoutes } from "./routes/trust.mjs";
 import { jobRoutes } from "./routes/jobs.mjs";
 
-const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "JobError", "ReviewError", "HttpError"]);
+const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "JobError", "ReviewError", "MatchError", "HttpError"]);
 
 const staticTypes = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -79,9 +80,10 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const bookings = createBookingStore(db);
   const jobs = createJobs(db, bookings, trust);
   const reviews = createReviews(db);
+  const matching = createMatching(hub, ai, (message) => log.warn(message));
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews, matching };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);

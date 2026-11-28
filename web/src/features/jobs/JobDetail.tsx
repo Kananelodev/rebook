@@ -10,6 +10,7 @@ import {
   Button, EmptyState, ErrorState, Field, Modal, Notice, PageHead, PageLoader, Rating, StatusChip, useToast, VerifiedBadge,
 } from "../../components/ui.tsx";
 import { applicationLabel, applicationTone } from "./JobsPage.tsx";
+import { Suggestions } from "../matching/Suggestions.tsx";
 
 export function JobDetail() {
   const { id = "" } = useParams();
@@ -49,6 +50,7 @@ export function JobDetail() {
           {job.bookingId && business && <Link className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} to={`/app/bookings/${job.bookingId}`}>Open the booking</Link>}
         </section>
         {business ? <Applicants view={data} reload={reload} /> : <CreatorSide view={data} reload={reload} />}
+        {business && job.status === "open" && <Suggestions jobId={job.id} />}
       </div>
     </>
   );
@@ -189,7 +191,12 @@ function CreatorSide({ view, reload }: { view: JobView; reload: () => void }) {
     );
   }
   if (view.job.status !== "open") return <Notice tone="info">This job is no longer taking applications.</Notice>;
-  return <ApplyForm view={view} onApplied={reload} />;
+  return (
+    <>
+      {view.invited && <Notice tone="success">{view.job.businessName} invited you to apply for this job.</Notice>}
+      <ApplyForm view={view} onApplied={reload} />
+    </>
+  );
 }
 
 function ApplyForm({ view, onApplied }: { view: JobView; onApplied: () => void }) {

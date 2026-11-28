@@ -1,7 +1,12 @@
-import { readJson } from "../http.mjs";
+import { createLimiter, HttpError, readJson } from "../http.mjs";
+import { validateNeed } from "../domains/marketplace/matching.ts";
 import { categories, provinces } from "../domains/marketplace/catalog.ts";
 
-export function jobRoutes(router, { accounts, hub, studio, bookings, jobs, reviews, trust }) {
+export function jobRoutes(router, { accounts, hub, studio, bookings, jobs, reviews, trust, matching, config }) {
+  const limit = createLimiter({
+    max: config.matchesPerHour, windowMs: 60 * 60 * 1000,
+    message: "You've asked for a lot of suggestions this hour. Try again later, or browse the directory.",
+  });
   const brief = (actor, briefId) =>
     typeof briefId === "string" && briefId ? studio.approvedBrief(actor, briefId).ref : undefined;
 
@@ -50,6 +55,36 @@ export function jobRoutes(router, { accounts, hub, studio, bookings, jobs, revie
   router.post("/api/jobs/:id/applications", async (ctx) => {
     const body = await readJson(ctx.request, 8 * 1024);
     return [201, jobs.apply(ctx.actor(), ctx.params.id, body)];
+  });
+
+  /** AI suggestions for a job: verified creators who haven't applied yet. Business only. */
+  router.post("/api/jobs/:id/suggestions", async (ctx) => {
+    const actor = ctx.actor();
+    const view = jobs.view(actor, ctx.params.id);
+    if (view.viewerRole !== "business") throw new HttpError("FORBIDDEN", "Only the business that posted the job can see suggestions.", 403);
+    limit(`match:${actor.userId}`);
+    const { job } = view;
+    const applied = new Set(view.applications.map((application) => hub.handleFor(application.creatorId)).filter(Boolean));
+    const result = await matching.suggest({
+      text: `${job.title}. ${job.description} Deliverables: ${job.deliverables}`,
+      category: job.category, province: job.province || undefined, budgetCents: job.budgetCents,
+    }, { exclude: applied });
+    const invited = new Set(view.invitedHandles);
+    return [200, { ...result, matches: result.matches.map((match) => ({ ...match, invited: invited.has(match.handle) })) }];
+  });
+
+  router.post("/api/jobs/:id/invites", async (ctx) => {
+    const body = await readJson(ctx.request, 2 * 1024);
+    return [201, jobs.invite(ctx.actor(), ctx.params.id, body.handle)];
+  });
+  router.get("/api/invitations", (ctx) => [200, jobs.invitations(ctx.actor())]);
+
+  /** "Find me a creator": describe the need; get suggestions and a drafted job post. Signed-in only. */
+  router.post("/api/match", async (ctx) => {
+    const actor = ctx.actor();
+    const need = validateNeed(await readJson(ctx.request, 4 * 1024));
+    limit(`match:${actor.userId}`);
+    return [200, await matching.suggest(need, { draftJob: true })];
   });
 
   router.get("/api/applications/mine", (ctx) => [200, jobs.myApplications(ctx.actor())]);

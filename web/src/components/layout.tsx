@@ -78,6 +78,7 @@ export function navFor(me: Me): NavItem[] {
     return [
       { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
       { to: "/creators", label: "Find creators", icon: SearchIcon, tab: true },
+      { to: "/app/match", label: "Match with AI", icon: SparklesIcon },
       ...(isManager(me) ? [{ to: "/app/jobs", label: "Jobs", icon: ClipboardIcon, tab: true }] : []),
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
       ...(isManager(me) ? [{ to: "/app/studio", label: "Briefs", icon: SparklesIcon }] : []),

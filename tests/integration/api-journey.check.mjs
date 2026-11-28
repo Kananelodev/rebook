@@ -549,3 +549,59 @@ test("an admin can hide reported work without taking down the creator's profile 
   const decision = (await admin.get("/api/admin/reports?status=resolved")).find((entry) => entry.id === report.id);
   assert.equal(decision.decisionNote, "The original and supporting evidence match.");
 });
+
+test("AI matching: job suggestions skip applicants, invites reach the creator, and 'find me a creator' drafts a job", async (t) => {
+  const { client } = await startApp(t);
+  const manager = client();
+  await manager.demo("demo-dlamini");
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+
+  // The seeded valet-bay job already has Thando's application, so Thando isn't suggested again.
+  const seeded = (await manager.get("/api/jobs?mine=1")).find((job) => job.title === "Photos for our new valet bay");
+  const forSeeded = await manager.post(`/api/jobs/${seeded.id}/suggestions`);
+  assert.equal(forSeeded.source, "ranked"); // AI is off in tests
+  assert.ok(!forSeeded.matches.some((match) => match.handle === "thando-visuals"));
+
+  const job = await manager.post("/api/jobs", {
+    title: "Podcast trailer", category: "audio", province: "KwaZulu-Natal", description: "A 60-second trailer for our new show.",
+    budgetCents: 100000, deadline: tomorrow(), deliverables: "One 60s trailer", usageRights: "Podcast platforms",
+  }, 201);
+  await naledi.post(`/api/jobs/${job.id}/suggestions`, {}, 403);
+  const suggestions = await manager.post(`/api/jobs/${job.id}/suggestions`);
+  assert.equal(suggestions.matches[0].handle, "naledi-sound");
+  assert.match(suggestions.matches[0].reason, /ID verified/);
+  assert.equal(suggestions.matches[0].invited, false);
+
+  await manager.post(`/api/jobs/${job.id}/invites`, { handle: "naledi-sound" }, 201);
+  assert.equal((await manager.post(`/api/jobs/${job.id}/suggestions`)).matches[0].invited, true);
+  assert.deepEqual((await naledi.get("/api/invitations")).map((entry) => entry.id), [job.id]);
+  assert.equal((await naledi.get(`/api/jobs/${job.id}`)).invited, true);
+
+  // Find me a creator: signed-in only, needs a description or category.
+  await client().post("/api/match", { text: "A jingle" }, 401);
+  await manager.post("/api/match", { text: "" }, 422);
+  const found = await manager.post("/api/match", { text: "A jingle for our car wash radio ad", category: "audio" });
+  assert.equal(found.matches[0].handle, "naledi-sound");
+  assert.equal(found.job.description, "A jingle for our car wash radio ad");
+});
+
+test("AI matching uses Gemini's order and reasons when it answers", async (t) => {
+  const ai = {
+    enabled: true,
+    async generateJson(prompt) {
+      assert.match(prompt, /naledi-sound/);
+      return {
+        matches: [{ handle: "naledi-sound", reason: "Produces podcasts and jingles; 5-star review for clean audio." }],
+        job: { title: "Car wash radio jingle", description: "A catchy 20-second jingle.", deliverables: "WAV and MP3", usageRights: "Radio, 12 months" },
+      };
+    },
+  };
+  const { client } = await startApp(t, { ai });
+  const lerato = client();
+  await lerato.demo("demo-lerato");
+  const found = await lerato.post("/api/match", { text: "A jingle", category: "audio" });
+  assert.equal(found.source, "ai");
+  assert.equal(found.matches[0].reason, "Produces podcasts and jingles; 5-star review for clean audio.");
+  assert.equal(found.job.title, "Car wash radio jingle");
+});

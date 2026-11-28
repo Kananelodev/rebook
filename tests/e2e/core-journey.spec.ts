@@ -183,12 +183,22 @@ test("a verified business posts a job, a verified creator applies, and the busin
   await expect(business.getByText("No applications yet")).toBeVisible();
   await shot(business, "09-job-posted");
 
+  // AI matching (ranked fallback in tests): Thando fits a Gauteng video job; invite them to apply
+  await business.getByRole("button", { name: /Suggest creators/ }).click();
+  const suggestion = business.locator(".match").filter({ hasText: "Thando Mokoena" });
+  await expect(suggestion.getByText(/ID verified · video/)).toBeVisible();
+  await suggestion.getByRole("button", { name: "Invite to apply" }).click();
+  await expect(suggestion.getByText("Invited", { exact: true })).toBeVisible();
+  await shot(business, "09b-suggestions");
+
   const creator = await (await browser.newContext()).newPage();
   await creator.goto("/signin");
   await creator.getByRole("listitem").filter({ hasText: "Thando Mokoena" }).getByRole("button", { name: "Continue" }).click();
   await creator.getByRole("link", { name: "Jobs" }).last().click();
-  await creator.getByRole("button", { name: "Video", exact: true }).click();
-  await creator.getByRole("link", { name: new RegExp(title) }).click();
+  const invites = creator.getByRole("region", { name: "Invited to apply" });
+  await expect(invites.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await invites.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(creator.getByText("Dlamini Car Wash invited you to apply for this job.")).toBeVisible();
   await creator.getByLabel("Your price").fill("1650");
   await creator.getByLabel("Why you?").fill("I shoot vertical promos for car washes every month.");
   await creator.getByRole("button", { name: "Send application" }).click();
@@ -209,4 +219,15 @@ test("a verified business posts a job, a verified creator applies, and the busin
   await expect(business.getByText("Naledi Khumalo")).toBeVisible();
   await expect(business.getByText("Thando Mokoena")).toHaveCount(0);
   await shot(business, "12-directory-filtered");
+
+  // Find a creator with AI: suggestions plus a drafted job the business can post
+  await business.goto("/app/match");
+  await business.getByLabel("What do you need?").fill("A jingle for our car wash radio ad");
+  await business.getByLabel("Category").selectOption("audio");
+  await business.getByRole("button", { name: /Suggest creators/ }).click();
+  await expect(business.locator(".match").first().getByText("Naledi Khumalo")).toBeVisible();
+  await shot(business, "13-match");
+  await business.getByRole("button", { name: "Edit and post job" }).click();
+  await expect(business.getByLabel("Job title")).toHaveValue("A jingle for our car wash radio ad");
+  await expect(business.getByLabel("Category")).toHaveValue("audio");
 });

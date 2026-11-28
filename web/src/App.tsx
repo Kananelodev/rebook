@@ -24,6 +24,7 @@ import { EarningsPage } from "./features/earnings/EarningsPage.tsx";
 import { JobsPage } from "./features/jobs/JobsPage.tsx";
 import { NewJobPage } from "./features/jobs/NewJobPage.tsx";
 import { JobDetail } from "./features/jobs/JobDetail.tsx";
+import { MatchPage } from "./features/matching/MatchPage.tsx";
 import { PaymentsPage } from "./features/earnings/PaymentsPage.tsx";
 
 function ScrollToTop() {
@@ -58,6 +59,7 @@ export function App() {
               <Route path="hub" element={<HubEditor />} />
               <Route path="studio" element={<StudioPage />} />
               <Route path="studio/:id" element={<DraftPage />} />
+              <Route path="match" element={<MatchPage />} />
               <Route path="jobs" element={<JobsPage />} />
               <Route path="jobs/new" element={<NewJobPage />} />
               <Route path="jobs/:id" element={<JobDetail />} />

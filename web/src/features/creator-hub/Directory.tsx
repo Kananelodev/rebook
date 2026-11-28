@@ -36,6 +36,7 @@ export function Directory() {
       <div>
         <h1>Find a creator</h1>
         <p className="muted">Local photographers, videographers and producers. See their work, their reviews and their prices before you book.</p>
+        <p className="small" style={{ marginTop: 8 }}>Not sure who you need? <Link to="/app/match">Describe the job and get suggestions</Link>.</p>
       </div>
       <div className="stack">
         <label className="input-prefix" style={{ maxWidth: 520 }}>
