@@ -207,6 +207,13 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
     return row;
   }
 
+  function requireUnblockedAsset(actor: Actor, assetId: string) {
+    const blocked = db.prepare(`SELECT 1 FROM portfolio_publication_blocks b
+      JOIN vault_assets a ON a.owner_id = b.creator_id AND a.sha256 = b.sha256
+      WHERE b.creator_id = ? AND a.id = ?`).get(actor.userId, assetId);
+    if (blocked) throw new HubError("FORBIDDEN", "This work has been removed from public view by a Rebook reviewer.");
+  }
+
   function ownedItem(actor: Actor, id: string) {
     requireRole(actor, "creator");
     const row = db.prepare("SELECT * FROM portfolio_items WHERE id = ? AND creator_id = ?").get(id, actor.userId);
@@ -327,7 +334,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       const position = Number(db.prepare("SELECT COUNT(*) AS n FROM portfolio_items WHERE creator_id = ?").get(actor.userId)!.n);
       if (publish) {
         requirePublishingReview(actor);
+        requireUnblockedAsset(actor, vaultAssetId);
         await publishCopy(actor, id, vaultAssetId);
+        requireUnblockedAsset(actor, vaultAssetId);
       }
       db.prepare(`INSERT INTO portfolio_items (id, creator_id, vault_asset_id, title, caption, content_type,
         published, permission_confirmed_at, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -350,7 +359,10 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
         throw new HubError("VALIDATION", "Confirm you have permission to publish this work.");
       }
       requirePublishingReview(actor);
-      await publishCopy(actor, id, String(row.vault_asset_id));
+      const assetId = String(row.vault_asset_id);
+      requireUnblockedAsset(actor, assetId);
+      await publishCopy(actor, id, assetId);
+      requireUnblockedAsset(actor, assetId);
       db.prepare("UPDATE portfolio_items SET published = 1, permission_confirmed_at = ? WHERE id = ?")
         .run(now.toISOString(), id);
       return toItem(ownedItem(actor, id));

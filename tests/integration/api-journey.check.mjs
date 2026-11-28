@@ -510,3 +510,42 @@ test("marketplace: a verified business posts a job, hires an applicant, and revi
   assert.equal(card.reviewCount, 2);
   assert.equal(card.completedJobs, 2);
 });
+
+test("an admin can hide reported work without taking down the creator's profile or Vault original", async (t) => {
+  const { client } = await startApp(t);
+  const creator = client();
+  const reporter = client();
+  const admin = client();
+  const visitor = client();
+  await creator.demo("demo-thando");
+  await reporter.demo("demo-lerato");
+  await admin.demo("demo-admin");
+  const profileUrl = "/api/public/creators/thando-visuals";
+  const profile = await visitor.get(profileUrl);
+  const item = profile.items[0];
+  const request = {
+    handle: profile.handle, itemId: item.id, reason: "stolen_work",
+    details: "Compare the two images.", evidenceUrl: "https://example.com/original",
+  };
+  await creator.post("/api/reports", request, 403);
+  await reporter.post("/api/reports", { ...request, evidenceUrl: "javascript:alert(1)" }, 422);
+  const report = await reporter.post("/api/reports", request, 201);
+  await reporter.post("/api/reports", request, 409);
+  await reporter.get("/api/admin/reports", 403);
+  await visitor.get(item.mediaUrl);
+  const queued = (await admin.get("/api/admin/reports")).find((entry) => entry.id === report.id);
+  assert.equal(queued.evidenceUrl, request.evidenceUrl);
+  const resolve = `/api/admin/reports/${report.id}/resolve`;
+  await admin.post(resolve, { outcome: "hidden" }, 422);
+  await admin.post(resolve, { outcome: "hidden", note: "The original and supporting evidence match." });
+  await visitor.get(item.mediaUrl, 404);
+  assert.deepEqual((await visitor.get(profileUrl)).items.map(({ id }) => id), profile.items.slice(1).map(({ id }) => id));
+  const privateItem = (await creator.get("/api/hub")).items.find(({ id }) => id === item.id);
+  await creator.get(`/api/vault/assets/${privateItem.vaultAssetId}`);
+  await creator.post(`/api/hub/items/${item.id}/publish`, { permissionConfirmed: true }, 403);
+  await creator.post("/api/hub/items", {
+    vaultAssetId: privateItem.vaultAssetId, title: "Same image", permissionConfirmed: true,
+  }, 403);
+  const decision = (await admin.get("/api/admin/reports?status=resolved")).find((entry) => entry.id === report.id);
+  assert.equal(decision.decisionNote, "The original and supporting evidence match.");
+});

@@ -48,7 +48,7 @@ export function PublicHubPage() {
           <CopyButton size="sm" text={url} label="Copy link" />
         </span>
       </div>
-      <HubView hub={data} />
+      <HubView hub={data} itemAction={(itemId) => <ReportLink handle={data.handle} itemId={itemId} />} />
       <ReportLink handle={data.handle} />
     </div>
   );
@@ -60,21 +60,31 @@ const reasons: [string, string][] = [
 ];
 
 /** Signed-in visitors can flag a profile for a Rebook admin to review. */
-function ReportLink({ handle }: { handle: string }) {
+function ReportLink({ handle, itemId }: { handle: string; itemId?: string }) {
   const { me } = useAuth();
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(itemId ? "stolen_work" : "");
+  const [evidenceUrl, setEvidenceUrl] = useState("");
+  const title = itemId ? "Report copied work" : "Report this profile";
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  if (!me || me.creatorHandle === handle) return null;
+  if (me?.creatorHandle === handle) return null;
+  if (!me) {
+    const next = encodeURIComponent(`/c/${handle}`);
+    return (
+      <div style={{ textAlign: "center", marginTop: itemId ? 4 : 24 }}>
+        <Link className="btn btn-ghost btn-sm" to={`/signin?next=${next}`}>{title}</Link>
+      </div>
+    );
+  }
   async function send() {
     setBusy(true);
     setProblem("");
     try {
-      await api("/reports", { method: "POST", json: { handle, reason, details } });
-      toast("Thanks. A Rebook admin will review this profile.");
+      await api("/reports", { method: "POST", json: { handle, reason, details, itemId, evidenceUrl } });
+      toast("Thanks. A Rebook admin will review your report.");
       setOpen(false);
     } catch (failure) {
       setProblem(errorMessage(failure));
@@ -84,18 +94,19 @@ function ReportLink({ handle }: { handle: string }) {
   }
   return (
     <>
-      <p style={{ textAlign: "center", margin: "24px 0 0" }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Report this profile</button></p>
-      <Modal open={open} title="Report this profile" onClose={() => setOpen(false)}>
+      <div style={{ textAlign: "center", marginTop: itemId ? 4 : 24 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>{title}</button></div>
+      <Modal open={open} title={title} onClose={() => setOpen(false)}>
         <div className="stack">
           {problem && <Notice tone="error">{problem}</Notice>}
-          <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+          {!itemId && <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="strong small" style={{ marginBottom: 6 }}>What's wrong?</legend>
             {reasons.map(([value, label]) => (
               <label key={value} className="check"><input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} /><span>{label}</span></label>
             ))}
-          </fieldset>
-          <Field label="Details" optional><textarea className="textarea" value={details} maxLength={1000} onChange={(e) => setDetails(e.target.value)} /></Field>
-          <Button variant="primary" loading={busy} disabled={!reason} onClick={send}>Send report</Button>
+          </fieldset>}
+          {itemId && <Field label="Link to the original work"><input className="input" type="url" value={evidenceUrl} maxLength={800} onChange={(e) => setEvidenceUrl(e.target.value)} /></Field>}
+          <Field label={itemId ? "Explain what was copied" : "Details"} optional={!itemId}><textarea className="textarea" value={details} maxLength={1000} onChange={(e) => setDetails(e.target.value)} /></Field>
+          <Button variant="primary" loading={busy} disabled={!reason || Boolean(itemId && (!details.trim() || !evidenceUrl.trim()))} onClick={send}>Send report</Button>
         </div>
       </Modal>
     </>

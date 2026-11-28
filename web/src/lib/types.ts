@@ -275,6 +275,10 @@ export interface QueueItem extends Verification {
 }
 
 export interface ReportItem {
+  itemId?: string;
+  itemTitle?: string;
+  evidenceUrl?: string;
+  decisionNote?: string;
   id: string;
   handle: string;
   reason: string;
