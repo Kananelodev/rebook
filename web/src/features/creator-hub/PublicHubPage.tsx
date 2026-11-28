@@ -70,7 +70,15 @@ function ReportLink({ handle, itemId }: { handle: string; itemId?: string }) {
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  if (!me || me.creatorHandle === handle) return null;
+  if (me?.creatorHandle === handle) return null;
+  if (!me) {
+    const next = encodeURIComponent(`/c/${handle}`);
+    return (
+      <div style={{ textAlign: "center", marginTop: itemId ? 4 : 24 }}>
+        <Link className="btn btn-ghost btn-sm" to={`/signin?next=${next}`}>{title}</Link>
+      </div>
+    );
+  }
   async function send() {
     setBusy(true);
     setProblem("");
