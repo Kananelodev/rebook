@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider } from "./lib/auth.tsx";
 import { AppShell, PublicLayout, RequireAuth } from "./components/layout.tsx";
 import { ToastProvider } from "./components/ui.tsx";
-import { TermsPage } from "./features/legal/TermsPage.tsx";
+import { AcceptTermsPage, TermsPage } from "./features/legal/TermsPage.tsx";
 import { Landing } from "./features/landing/Landing.tsx";
 import { SignIn } from "./features/auth/SignIn.tsx";
 import { SignUp } from "./features/auth/SignUp.tsx";
@@ -39,6 +39,7 @@ export function App() {
             <Route element={<PublicLayout />}>
               <Route index element={<Landing />} />
               <Route path="signin" element={<SignIn />} />
+              <Route path="terms/accept" element={<AcceptTermsPage />} />
               <Route path="terms" element={<TermsPage />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="creators" element={<Directory />} />

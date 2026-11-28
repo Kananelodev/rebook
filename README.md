@@ -1,6 +1,6 @@
 # Rebook
 
-Rebook helps independent creatives **build, protect and grow** a creative business:
+Rebook helps independent creatives **learn, create and protect** their work:
 
 1. **Creator Vault**: a private, portable archive of original work. Every file gets a server-recorded upload time and SHA-256 fingerprint, and the whole archive can be exported at any time.
 2. **Creator Hub**: a public profile and portfolio that doesn't depend on any social media account. Work is published from the Vault only with explicit permission, as a separate copy.

@@ -7,6 +7,7 @@ import { loadConfig } from "./config.mjs";
 import { openDb } from "./adapters/db.ts";
 import { createDiskStore } from "./adapters/storage.ts";
 import { createGeminiClient } from "./adapters/ai/gemini.ts";
+import { createTerms } from "./domains/accounts/terms.mjs";
 import { createAccounts } from "./domains/accounts/accounts.ts";
 import { createVault } from "./domains/vault/vault.ts";
 import { createHub } from "./domains/creators/hub.ts";
@@ -66,13 +67,14 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
   store ??= createDiskStore(config.uploadsDir);
   ai ??= createGeminiClient(config.ai, (message) => log.warn(message));
   const accounts = createAccounts(db, { demoMode: config.demoMode });
+  const terms = createTerms(db);
   const vault = createVault(db, store);
   const hub = createHub(db, store, vault, { reviewEnabled: config.creatorReviewEnabled });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, terms };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
@@ -110,7 +112,14 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
     const ctx = {
       request, url, params: found.params, token,
       ip: (config.trustProxy && String(request.headers["x-forwarded-for"] ?? "").split(",")[0].trim()) || request.socket.remoteAddress || "",
-      actor: () => (cachedActor ??= accounts.authenticate(token)),
+      sessionActor: () => (cachedActor ??= accounts.authenticate(token)),
+      actor: () => {
+        const actor = ctx.sessionActor();
+        if (terms.requiredFor(actor)) {
+          throw new HttpError("TERMS_REQUIRED", "Agree to the Rebook terms to continue.", 403);
+        }
+        return actor;
+      },
       optionalActor: () => {
         try {
           return token ? ctx.actor() : undefined;

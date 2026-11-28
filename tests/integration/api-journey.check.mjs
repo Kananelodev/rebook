@@ -62,15 +62,20 @@ async function startApp(t, { demoMode = true, overrides = {}, ai = disabledAi } 
   return { base, client };
 }
 
+async function registerAndAccept(client, details) {
+  const account = await client.post("/api/auth/signup", details, 201);
+  return client.post("/api/auth/terms", { agreed: true, version: account.requiredTermsVersion });
+}
+
 test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, earnings", async (t) => {
   const { client } = await startApp(t);
 
   // 1. A new creator signs up and lands signed in.
   const creator = client();
   await creator.get("/api/auth/me", 401);
-  const me = await creator.post("/api/auth/signup", {
+  const me = await registerAndAccept(creator, {
     email: "zinhle@example.com", password: "a-good-password", displayName: "Zinhle", accountType: "creator",
-  }, 201);
+  });
   assert.deepEqual(me.roles, ["creator"]);
   assert.equal(me.creatorHandle, null);
 
@@ -116,9 +121,9 @@ test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, ear
   await creator.post(`/api/studio/drafts/${plan.id}/approve`);
 
   const business = client();
-  await business.post("/api/auth/signup", {
+  await registerAndAccept(business, {
     email: "owner@example.com", password: "a-good-password", displayName: "Owner", accountType: "business", businessName: "Bakery",
-  }, 201);
+  });
   const brief = await business.post("/api/studio/drafts", { kind: "brief", input: { product: "Bread", goal: "Footfall" } }, 201);
   await business.post("/api/bookings", { handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow(), briefId: brief.id }, 422);
   await business.post(`/api/studio/drafts/${brief.id}/approve`);
@@ -347,8 +352,8 @@ test("creator review keeps a video private and only a reviewer can unlock publis
   const reviewer = client();
   const visitor = client();
   const credentials = { password: "a-good-password", displayName: "Test user" };
-  await creator.post("/api/auth/signup", { ...credentials, email: "creator@example.com", accountType: "creator" }, 201);
-  const reviewerAccount = await reviewer.post("/api/auth/signup", { ...credentials, email: "reviewer@example.com", accountType: "client" }, 201);
+  await registerAndAccept(creator, { ...credentials, email: "creator@example.com", accountType: "creator" });
+  const reviewerAccount = await registerAndAccept(reviewer, { ...credentials, email: "reviewer@example.com", accountType: "client" });
   reviewerIds.push(reviewerAccount.userId);
   await creator.put("/api/hub/profile", { handle: "test-creator", displayName: "Test user", discipline: "Video" });
   await creator.post("/api/hub/publish", { published: true }, 403);
@@ -373,4 +378,23 @@ test("creator review keeps a video private and only a reviewer can unlock publis
   assert.equal((await creator.get("/api/creator-review")).status, "approved");
   await creator.post("/api/hub/publish", { published: true });
   assert.deepEqual((await visitor.get("/api/public/creators/test-creator")).items, []);
+});
+
+test("regular accounts must accept the current terms before using the workspace", async (t) => {
+  const { client } = await startApp(t);
+  const creator = client();
+  const credentials = { email: "terms@example.com", password: "a-good-password" };
+  const account = await creator.post("/api/auth/signup", { ...credentials, displayName: "Creator", accountType: "creator" }, 201);
+  const version = account.requiredTermsVersion;
+  assert.ok(version);
+  const blocked = await creator.get("/api/hub", 403);
+  assert.equal(blocked.code, "TERMS_REQUIRED");
+  await creator.post("/api/auth/terms", { agreed: true, version: "old" }, 422);
+  await creator.post("/api/auth/signout", {}, 204);
+  await creator.get("/api/hub", 401);
+  assert.equal((await creator.post("/api/auth/signin", credentials)).requiredTermsVersion, version);
+  assert.equal((await creator.post("/api/auth/terms", { agreed: true, version })).requiredTermsVersion, null);
+  await creator.get("/api/hub");
+  await creator.post("/api/auth/signout", {}, 204);
+  assert.equal((await creator.post("/api/auth/signin", credentials)).requiredTermsVersion, null);
 });
