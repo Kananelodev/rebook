@@ -170,7 +170,15 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
         ? db.prepare("SELECT * FROM job_applications WHERE job_id = ? AND status <> 'withdrawn' ORDER BY created_at").all(id).map(toApplication)
         : [];
       const mine = db.prepare("SELECT * FROM job_applications WHERE job_id = ? AND creator_id = ?").get(id, actor.userId);
-      return { job, viewerRole: manager ? "business" as const : "creator" as const, applications, myApplication: mine ? toApplication(mine) : null };
+      const invitedHandles = manager
+        ? db.prepare(`SELECT p.handle FROM job_invites i JOIN creator_profiles p ON p.user_id = i.creator_id WHERE i.job_id = ?`)
+          .all(id).map((row) => String(row.handle))
+        : [];
+      const invited = !manager && Boolean(db.prepare("SELECT 1 FROM job_invites WHERE job_id = ? AND creator_id = ?").get(id, actor.userId));
+      return {
+        job, viewerRole: manager ? "business" as const : "creator" as const, applications,
+        myApplication: mine ? toApplication(mine) : null, invitedHandles, invited,
+      };
     },
 
     apply(actor: Actor, jobId: string, input: Record<string, unknown>, now = new Date()): Application {
@@ -258,6 +266,31 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
       db.prepare(`UPDATE job_applications SET status = 'declined', updated_at = ?
         WHERE job_id = ? AND status IN ('submitted', 'shortlisted')`).run(now.toISOString(), jobId);
       return loadJob(jobId);
+    },
+
+    /**
+     * The business invites a creator (usually an AI suggestion) to apply. The
+     * creator must be ID-verified with a published Hub; inviting twice is a no-op.
+     */
+    invite(actor: Actor, jobId: string, handle: unknown, now = new Date()) {
+      const job = loadJob(jobId);
+      if (!isJobManager(actor, job)) throw new JobError("FORBIDDEN", "Only the business that posted the job can invite creators.");
+      if (job.status !== "open") throw new JobError("INVALID_TRANSITION", "This job is no longer open.");
+      const row = db.prepare("SELECT user_id FROM creator_profiles WHERE handle = ? AND published = 1").get(String(handle ?? ""));
+      if (!row) throw new JobError("NOT_FOUND", "That creator isn't available.");
+      const creatorId = String(row.user_id);
+      if (!trust.isIdVerified(creatorId)) throw new JobError("VALIDATION", "You can only invite ID-verified creators.");
+      db.prepare("INSERT OR IGNORE INTO job_invites (job_id, creator_id, invited_by, created_at) VALUES (?, ?, ?, ?)")
+        .run(jobId, creatorId, actor.userId, now.toISOString());
+      return { jobId, handle: String(handle) };
+    },
+
+    /** Open jobs the creator was invited to and hasn't applied for yet. */
+    invitations(actor: Actor): Job[] {
+      return db.prepare(`${jobSelect} JOIN job_invites i ON i.job_id = j.id
+        WHERE i.creator_id = ? AND j.status = 'open'
+          AND NOT EXISTS (SELECT 1 FROM job_applications a WHERE a.job_id = j.id AND a.creator_id = i.creator_id AND a.status <> 'withdrawn')
+        ORDER BY i.created_at DESC`).all(actor.userId).map(toJob);
     },
 
     /** A creator's applications, newest first. */

@@ -159,6 +159,21 @@ export interface JobView {
   viewerRole: "business" | "creator";
   applications: Applicant[];
   myApplication: Application | null;
+  invitedHandles?: string[];
+  invited?: boolean;
+}
+
+export interface Match extends CreatorCard {
+  score: number;
+  reason: string;
+  invited?: boolean;
+}
+
+export interface MatchResult {
+  matches: Match[];
+  source: "ai" | "ranked";
+  notice?: string;
+  job?: { title: string; description: string; deliverables: string; usageRights: string };
 }
 
 export interface MyApplication extends Application { jobTitle: string; jobStatus: JobStatus; businessName: string }

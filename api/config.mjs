@@ -34,6 +34,7 @@ export function loadConfig(overrides = {}) {
     // Load the fictional demo data on start (safe to repeat). Defaults to on in demo mode.
     seedOnStart: flag("SEED_ON_START", flag("DEMO_MODE", !production)),
     studioDraftsPerHour: Number(process.env.STUDIO_DRAFTS_PER_HOUR || 20),
+    matchesPerHour: Number(process.env.MATCHES_PER_HOUR || 30),
     ai: {
       disabled: flag("AI_DISABLED"),
       apiKey: process.env.GEMINI_API_KEY || "",

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { api, errorMessage } from "../../lib/api.ts";
 import { isManager, useAuth } from "../../lib/auth.tsx";
 import { categories, provinces } from "../../lib/catalog.ts";
@@ -20,12 +20,14 @@ export function NewJobPage() {
 function NewJobForm() {
   const { me } = useAuth();
   const navigate = useNavigate();
+  // A draft handed over from "Find a creator with AI".
+  const draft = (useLocation().state ?? {}) as Partial<Record<"title" | "category" | "description" | "budget" | "location" | "province" | "deliverables" | "usageRights", string>>;
   const { data: trust } = useApi<TrustStatus>("/trust/me");
   const { data: drafts } = useApi<Draft<BriefContent>[]>("/studio/drafts");
   const briefs = (drafts ?? []).filter((draft) => draft.kind === "brief" && draft.status === "approved");
   const [form, setForm] = useState({
     title: "", category: "", description: "", budget: "", deadline: todayIso(14), location: "", province: "",
-    deliverables: "", usageRights: "", briefId: "",
+    deliverables: "", usageRights: "", briefId: "", ...draft,
   });
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);

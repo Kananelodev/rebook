@@ -62,6 +62,7 @@ function CreatorJobs() {
   const [category, setCategory] = useState("");
   const jobs = useApi<Job[]>(tab === "open" ? `/jobs${category ? `?category=${category}` : ""}` : null);
   const mine = useApi<MyApplication[]>("/applications/mine");
+  const invitations = useApi<Job[]>("/invitations");
   const appliedTo = new Map((mine.data ?? []).map((application) => [application.jobId, application]));
   return (
     <>
@@ -74,6 +75,13 @@ function CreatorJobs() {
       </div>
       {tab === "open" ? (
         <div className="stack">
+          {Boolean(invitations.data?.length) && (
+            <section className="card stack-sm" aria-labelledby="invites-heading">
+              <h2 id="invites-heading" style={{ margin: 0 }}>Invited to apply</h2>
+              <p className="small muted" style={{ margin: 0 }}>These businesses saw your Creator Hub and asked you to apply.</p>
+              <div>{invitations.data!.map((job) => <JobRow key={job.id} job={job} />)}</div>
+            </section>
+          )}
           <div className="pill-scroll" role="group" aria-label="Category">
             <button type="button" className={`pill${category ? "" : " on"}`} aria-pressed={!category} onClick={() => setCategory("")}>All</button>
             {categories.map((entry) => (
