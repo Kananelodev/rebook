@@ -62,7 +62,7 @@ async function serveWeb(webDist, path) {
 export function createApp({ config = loadConfig(), db, store, ai, log = console } = {}) {
   db ??= openDb(config.dbFile);
   store ??= createDiskStore(config.uploadsDir);
-  ai ??= createGeminiClient(config.ai);
+  ai ??= createGeminiClient(config.ai, (message) => log.warn(message));
   const accounts = createAccounts(db, { demoMode: config.demoMode });
   const vault = createVault(db, store);
   const hub = createHub(db, store, vault);
