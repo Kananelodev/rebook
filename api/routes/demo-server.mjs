@@ -8,6 +8,7 @@ import {
   BookingError, requestBooking, acceptBooking, approveShootPlan,
   approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
 } from "../domains/marketplace/booking.ts";
+import { creatorEarnings, earningsCsv, simulatedSettlement } from "../domains/payments/settlement.mjs";
 import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
 
 import { createDemoVault, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
@@ -111,6 +112,19 @@ export function createDemoServer() {
       }];
     }
 
+    if (method === "GET" && ["/demo/earnings", "/demo/earnings.csv"].includes(path)) {
+      const signedIn = actor();
+      requireRole(signedIn, "creator");
+      const earnings = creatorEarnings(bookings.values(), signedIn.userId);
+      if (path.endsWith(".csv")) {
+        return [200, Buffer.from(earningsCsv(earnings)), {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": 'attachment; filename="rebook-simulated-earnings.csv"',
+        }];
+      }
+      return [200, earnings];
+    }
+
     if (method === "POST" && path === "/demo/bookings") {
       const signedIn = actor();
       const { deadline } = await readFields(request, { deadline: "string" });
@@ -124,6 +138,20 @@ export function createDemoServer() {
       const [, id, action] = bookingPath;
       if (!bookings.has(id)) return [404, { code: "NOT_FOUND" }];
       if (method === "GET" && !action) return [200, viewTerms(bookings.get(id), signedIn)];
+      if (method === "GET" && action === "settlement") {
+        const booking = bookings.get(id);
+        requireBusinessRole(signedIn, booking.businessId, "manager");
+        const settlement = simulatedSettlement(booking);
+        if (!settlement) {
+          throw new BookingError("INVALID_TRANSITION", "Settlement is available after approval.");
+        }
+        return [200, {
+          status: settlement.status,
+          currency: settlement.currency,
+          agreedFeeCents: settlement.agreedFeeCents,
+          simulatedChargeCents: settlement.businessChargeCents,
+        }];
+      }
       if (method === "POST" && bookingActions.has(action)) {
         const fields = action === "deliver" || action === "review-work" ? { fileRef: "string" }
           : action === "request-changes" ? { note: "string" } : null;
@@ -173,22 +201,20 @@ export function createDemoServer() {
         requireBusinessRole(signedIn, campaigns.get(id).businessId, "manager");
         const confirmed = [...purchases.get(id).values()];
         const booking = bookings.get(id);
-        const feePerSideCents = Math.round(booking.terms.feeCents / 10);
-        const creatorPoolCents = booking.terms.feeCents - feePerSideCents;
-        const mentorShareCents = Math.round(creatorPoolCents / 5);
+        const settlement = simulatedSettlement(booking);
         return [200, {
           confirmedCount: confirmed.length,
           attributedSalesCents: confirmed.reduce((sum, purchase) => sum + purchase.saleCents, 0),
           unconfirmedShownCount: redemptions.countUnconfirmedShown(id),
           redemptions: confirmed,
           settlement: {
-            status: "simulated",
-            currency: booking.terms.currency,
-            businessChargeCents: booking.terms.feeCents + feePerSideCents,
-            creatorPoolCents,
-            creatorNetCents: creatorPoolCents - mentorShareCents,
-            mentorShareCents,
-            platformFeeCents: feePerSideCents * 2,
+            status: settlement.status,
+            currency: settlement.currency,
+            businessChargeCents: settlement.businessChargeCents,
+            creatorPoolCents: settlement.creatorPoolCents,
+            creatorNetCents: settlement.creatorNetCents,
+            mentorShareCents: settlement.mentorShareCents,
+            platformFeeCents: settlement.platformFeeCents,
           },
         }];
       }
