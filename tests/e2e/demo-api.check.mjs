@@ -4,7 +4,7 @@ import test from "node:test";
 import { createDemoServer } from "../../api/routes/demo-server.mjs";
 
 test("the mentored car-wash booking leads to one counted purchase", async (t) => {
-  const server = createDemoServer();
+  const server = createDemoServer({ studioGenerator: null });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -31,7 +31,29 @@ test("the mentored car-wash booking leads to one counted purchase", async (t) =>
   ].map(signIn));
   const deadline = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   await call("/bookings", { body: { deadline }, status: 401 });
-  const booking = await call("/bookings", { token: manager, body: { deadline }, status: 201 });
+  const project = { goal: "Car wash campaign", equipment: "Phone", platforms: "Instagram", budgetCents: 50000 };
+  const production = await call("/studio/drafts", {
+    token: creator, body: { ...project, kind: "production-plan" }, status: 201,
+  });
+  assert.equal(production.source, "template");
+  const planPath = `/studio/drafts/${production.id}`;
+  await call(planPath, { method: "GET", token: mentor, status: 404 });
+  const plan = await call(planPath, { method: "PUT", token: creator,
+    body: { content: { ...production.content, captions: "Edited by the creator" } } });
+  assert.equal(plan.content.captions, "Edited by the creator");
+  assert.equal((await call(planPath + "/approve", { token: creator })).status, "approved");
+
+  const studioBrief = await call("/studio/drafts", {
+    token: manager, body: { ...project, kind: "brief" }, status: 201,
+  });
+  const bookingBody = { deadline, briefId: studioBrief.id };
+  await call("/bookings", { token: manager, body: bookingBody, status: 409 });
+  const briefPath = `/studio/drafts/${studioBrief.id}`;
+  await call(briefPath, { method: "PUT", token: manager,
+    body: { content: { ...studioBrief.content, deliverables: "Five edited car wash photos" } } });
+  await call(briefPath + "/approve", { token: manager });
+  const booking = await call("/bookings", { token: manager, body: bookingBody, status: 201 });
+  assert.equal(booking.briefId, studioBrief.id);
   const path = `/bookings/${booking.id}`;
   await call(path + "/campaign", { token: manager, status: 409 });
   const earnings = () => call("/earnings", { method: "GET", token: creator });

@@ -11,6 +11,8 @@ import {
   approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
 } from "../domains/marketplace/booking.ts";
 import { creatorEarnings, earningsCsv, simulatedSettlement } from "../domains/payments/settlement.mjs";
+import { configuredStudioGenerator } from "../adapters/studio-ai.mjs";
+import { createStudio, StudioError } from "../domains/studio/drafts.mjs";
 import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
 
 import { createDemoVault, integrityNotice, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
@@ -67,7 +69,7 @@ const bookingActions = new Map([
   ["approve", (booking, actor) => approve(booking, actor)],
 ]);
 const errorStatus = {
-  UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_TRANSITION: 409, TERMS_LOCKED: 409,
+  UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, INVALID_TRANSITION: 409, TERMS_LOCKED: 409,
   TOO_LARGE: 413, VAULT_FULL: 507, CONFLICT: 409, EXPIRED: 410, INACTIVE: 409, INVALID_TOKEN: 422, VALIDATION: 422,
 };
 
@@ -102,8 +104,9 @@ async function readFields(request, required) {
   return body;
 }
 
-export function createDemoServer() {
+export function createDemoServer({ studioGenerator = configuredStudioGenerator() } = {}) {
   const accounts = createDemoAccounts("demo");
+  const studio = createStudio({ generate: studioGenerator, businessId });
   const vault = createDemoVault();
   const redemptions = new DemoRedemptions();
   const bookings = new Map();
@@ -189,10 +192,35 @@ export function createDemoServer() {
       return [200, earnings];
     }
 
+    if (method === "POST" && path === "/demo/studio/drafts") {
+      const signedIn = actor();
+      const input = await readFields(request, {
+        kind: "string", goal: "string", equipment: "string", platforms: "string", budgetCents: "number",
+      });
+      return [201, await studio.draft(signedIn, input)];
+    }
+    const studioPath = /^\/demo\/studio\/drafts\/([^/]+)(\/approve)?$/.exec(path);
+    if (studioPath) {
+      const signedIn = actor();
+      const [, id, approval] = studioPath;
+      if (method === "GET" && !approval) return [200, studio.get(signedIn, id)];
+      if (method === "PUT" && !approval) {
+        const { content } = await readFields(request, { content: "object" });
+        return [200, studio.edit(signedIn, id, content)];
+      }
+      if (method === "POST" && approval) return [200, studio.approve(signedIn, id)];
+    }
+
     if (method === "POST" && path === "/demo/bookings") {
       const signedIn = actor();
-      const { deadline } = await readFields(request, { deadline: "string" });
-      const booking = requestBooking({ id: randomUUID(), offer, brief, deadline, mentorId: "demo-naledi" }, signedIn);
+      const { deadline, briefId } = await readFields(request, { deadline: "string" });
+      if (briefId !== undefined && (typeof briefId !== "string" || !briefId.trim())) {
+        throw new BookingError("VALIDATION", "Provide a valid brief ID.");
+      }
+      const approvedBrief = briefId === undefined ? brief : studio.bookingBrief(signedIn, briefId);
+      const booking = requestBooking({
+        id: randomUUID(), offer, brief: approvedBrief, deadline, mentorId: "demo-naledi",
+      }, signedIn);
       bookings.set(booking.id, booking);
       return [201, booking];
     }
@@ -307,7 +335,7 @@ export function createDemoServer() {
       response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
       response.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
     } catch (error) {
-      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError || error instanceof VaultError;
+      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError || error instanceof VaultError || error instanceof StudioError;
       if (!known) console.error(error);
       response.writeHead(known ? errorStatus[error.code] : 500, {
         "content-type": "application/json", "cache-control": "no-store",
