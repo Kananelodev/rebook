@@ -1,0 +1,31 @@
+# Render Blueprint for the Rebook API. In Render: New > Blueprint > pick this repo.
+# The website itself is served by Vercel (vercel.json), which forwards /api/* here.
+services:
+  - type: web
+    name: rebook-api
+    runtime: docker
+    plan: starter            # persistent disks need a paid instance
+    region: frankfurt        # closest Render region to South Africa
+    branch: main
+    healthCheckPath: /api/health
+    disk:
+      name: rebook-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: GOOGLE_CLIENT_ID
+        value: 462500710222-2uuelsii2s8fsa308q72vgk4o10n0r0u.apps.googleusercontent.com
+      - key: GEMINI_API_KEY
+        sync: false          # paste your key in the Render dashboard; never commit it
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.1-flash-lite,gemini-3.8-flash
+      - key: DEMO_MODE
+        value: "1"           # fictional demo profiles for the hackathon; set to 0 afterwards
+      - key: TRUST_PROXY
+        value: "1"           # requests arrive through Vercel and Render's proxies
+      - key: STUDIO_DRAFTS_PER_HOUR
+        value: "20"
+      - key: DATA_DIR
+        value: /data

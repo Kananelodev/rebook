@@ -1,3 +1,3 @@
 # tests/unit
 
-Pricing, bonus caps and state changes.
+Domain rules: accounts, Vault, Hub publishing, Studio fallback, bookings, settlement and redemptions (`npm run test:unit`).

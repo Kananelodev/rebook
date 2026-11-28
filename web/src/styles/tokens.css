@@ -1,0 +1,73 @@
+/* Rebook brand tokens (brand board v1, 28 Nov 2026). Light only: phones outdoors in daylight. */
+:root {
+  /* Palette */
+  --paper: #f2f1ee;
+  --white: #ffffff;
+  --fog: #d9d9db;
+  --linen: #e9e5d6;
+  --linen-line: #cfc9b6;
+  --sky: #a8c8ea;
+  --wine: #7b0a24;
+  --wine-tint: #f2d6dc;
+  --ink: #1c0d0e;
+  --ink-soft: #4a3b3c;
+  --ink-line: #3a2a2b;
+  --blue: #3a6bb3;
+  --dot: #c9c6be;
+  --halftone-a: #cfcfcf;
+  --halftone-b: #4e4e4e;
+  --halftone-mid: #8e8e8e;
+  --on-ink-muted: #cbbfc0;
+  --on-ink-body: #e6dcdd;
+  --placeholder: #776a6b;
+
+  /* Status (AA on paper and on their own tints) */
+  --ok: #1e5e2e;
+  --warn: #7a4b00;
+  --error: #a3122c;
+  --info: #2c5597;
+
+  /* Roles */
+  --background: var(--paper);
+  --surface: var(--white);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-subtle: #5b4a4b;
+  --border: #d9d6cf;
+  --accent: var(--wine);
+  /* Legacy aliases used by inline styles */
+  --primary-600: var(--wine);
+  --primary-700: var(--ink);
+  --primary-50: var(--linen);
+  --on-primary: var(--white);
+
+  /* Type */
+  --font-display: "Montserrat", "Arial Black", Arial, sans-serif;
+  --font-body: "Montserrat", Arial, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "Space Mono", ui-monospace, Menlo, monospace;
+
+  /* Spacing (8-point) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Shape */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(28, 13, 14, 0.06);
+  --shadow-md: 0 10px 28px rgba(28, 13, 14, 0.14);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --content-max: 1240px;
+  --sidebar: 248px;
+  color-scheme: light;
+}

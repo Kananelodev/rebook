@@ -1,0 +1,11 @@
+# Vercel only builds and serves the website (web/). The API runs on Render.
+# Without this, Vercel turns every file in api/ into a serverless function,
+# and paths like /api/config would shadow the real API routes.
+api
+db
+tests
+scripts
+data
+.impeccable
+Dockerfile
+render.yaml

@@ -1,3 +1,3 @@
 # tests/integration
 
-Permissions, duplicate tokens, retries.
+The full HTTP journey, permissions and privacy against an in-memory database (`npm run test:api`).
