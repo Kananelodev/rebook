@@ -41,6 +41,7 @@ export function PublicLayout() {
             <Link to="/creators">Find creators</Link>
             <Link to="/signup">Join free</Link>
             <Link to="/signin">Sign in</Link>
+            <Link to="/terms">Terms and Conditions</Link>
           </nav>
           <span className="meta">Payments are simulated · Team FORGE · 2026</span>
         </div>
