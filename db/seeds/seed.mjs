@@ -64,6 +64,10 @@ const demoPortfolio = [
   { owner: "demo-thando", filename: "golden-hour-storefront", project: "Johannesburg storefronts", version: "final", title: "Golden hour storefronts", caption: "AI-generated Johannesburg street scene for the fictional demo.", scene: { sky: [[255, 183, 94], [255, 236, 200]], ground: [64, 84, 76], sun: [255, 246, 214] } },
   { owner: "demo-thando", filename: "night-market", project: "Night market series", version: "v2", title: "Night market", caption: "AI-generated low-light market scene for the fictional demo.", scene: { sky: [[24, 32, 74], [92, 72, 140]], ground: [30, 34, 40], sun: [245, 245, 220] } },
   { owner: "demo-naledi", filename: "studio-session", project: "Studio sessions", title: "Studio sessions", caption: "AI-generated podcast recording scene for the fictional demo.", scene: { sky: [[46, 104, 98], [168, 214, 196]], ground: [52, 46, 60], sun: [255, 214, 120] } },
+  { owner: "demo-thando", filename: "soweto-storefront", project: "Soweto small businesses", title: "Soweto takeaway at sunset", caption: "AI-generated storefront sample for the fictional demo." },
+  { owner: "demo-thando", filename: "kota-product-shoot", project: "Soweto small businesses", title: "Kota product shoot", caption: "AI-generated food photography sample for the fictional demo." },
+  { owner: "demo-naledi", filename: "podcast-recording", project: "Podcast production", title: "Podcast recording", caption: "AI-generated recording session for the fictional demo." },
+  { owner: "demo-naledi", filename: "audio-editing", project: "Podcast production", title: "Audio editing", caption: "AI-generated post-production sample for the fictional demo." },
 ];
 const photoBytes = (entry) => readFileSync(new URL("../rebook-demo-assets/portfolio/" + entry.filename + ".jpg", import.meta.url));
 const fingerprint = (content) => createHash("sha256").update(content).digest("hex");
@@ -79,7 +83,7 @@ async function addDemoPhoto(hub, vault, actor, entry) {
   return !item || item.published;
 }
 
-/** Only known published demo placeholders are replaced. Old originals remain in the Vault. */
+/** Add new demo samples and replace known published placeholders while preserving old originals. */
 async function refreshDemoPhotos(db, store) {
   const accounts = createAccounts(db);
   const vault = createVault(db, store);
@@ -88,6 +92,14 @@ async function refreshDemoPhotos(db, store) {
   for (const entry of demoPortfolio) {
     if (!db.prepare("SELECT 1 FROM users WHERE id = ? AND is_demo = 1").get(entry.owner)) continue;
     const actor = accounts.loadActor(entry.owner);
+    if (!entry.scene) {
+      const filename = entry.filename + ".jpg";
+      if (!vault.listForOwner(actor).some((asset) => asset.filename === filename && asset.sha256 === fingerprint(photoBytes(entry)))) {
+        await addDemoPhoto(hub, vault, actor, entry);
+        changed = true;
+      }
+      continue;
+    }
     const oldCandidates = vault.listForOwner(actor).filter((asset) => asset.filename === entry.filename + ".png");
     if (!oldCandidates.length) continue;
     const oldHash = fingerprint(scenePng(entry.scene));

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { canBook, isCreator, isManager, useAuth } from "../../lib/auth.tsx";
 import type { BookingSummary, HubOwnView } from "../../lib/types.ts";
@@ -6,18 +7,65 @@ import { BookingList } from "../marketplace/BookingsPage.tsx";
 import { CheckCircleIcon, CircleIcon, SearchIcon, ShieldIcon, SparklesIcon } from "../../components/icons.tsx";
 import { CopyButton, EmptyState, PageHead } from "../../components/ui.tsx";
 
+const demoGalleries: Record<string, { title: string; photos: [string, string][] }> = {
+  "demo-dlamini": {
+    title: "Dlamini Car Wash campaign",
+    photos: [
+      ["dlamini-car-wash/sipho-and-wash-bay", "Sipho at the wash bay"],
+      ["dlamini-car-wash/pressure-wash", "Exterior pressure wash"],
+      ["dlamini-car-wash/interior-valet", "Interior valet"],
+      ["dlamini-car-wash/finished-wash", "Finished wash"],
+    ],
+  },
+  "demo-cashier": {
+    title: "Dlamini Car Wash checkout",
+    photos: [["dlamini-car-wash/cashier-checkout", "Serving a customer at checkout"]],
+  },
+  "demo-other-cashier": {
+    title: "Kasi Corner Shop",
+    photos: [["kasi-corner-shop/storefront", "The shopfront"], ["kasi-corner-shop/cashier", "Helping a shopper at the till"]],
+  },
+  "demo-lerato": {
+    title: "Car wash pickup",
+    photos: [["lerato-nkosi/customer-pickup", "Lerato picking up her car"]],
+  },
+};
+
+function DemoGallery({ userId }: { userId: string }) {
+  const gallery = demoGalleries[userId];
+  if (!gallery) return null;
+  return (
+    <section className="card stack">
+      <h2 style={{ margin: 0 }}>{gallery.title}</h2>
+      <div className="portfolio">
+        {gallery.photos.map(([path, caption]) => (
+          <figure key={path}>
+            <img src={`/assets/demo/${path}.jpg`} alt="" width={508} height={764} loading="lazy" />
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+      <p className="small muted">AI-generated demo images</p>
+    </section>
+  );
+}
+
 export function Home() {
-  const { me } = useAuth();
+  const { me, config } = useAuth();
   if (!me) return null;
   const first = me.displayName.split(" ")[0];
   if (isCreator(me)) return <CreatorHome name={first} />;
-  if (canBook(me)) return <BuyerHome name={first} manager={isManager(me)} />;
+  const gallery = config.demoMode ? <DemoGallery userId={me.userId} /> : null;
+  if (canBook(me)) return <BuyerHome name={first} manager={isManager(me)} gallery={gallery} />;
   return (
     <>
       <PageHead title="Hi " outline={first} sub={me.memberships[0]?.businessName} />
-      <div className="card stack">
-        <h2 style={{ margin: 0 }}>Cashier account</h2>
-        <p className="muted">Cashiers confirm one-time in-store campaign purchases for their own business only. The redemption screen is part of the campaign add-on and isn't in this release yet.</p>
+      <div className="stack-lg">
+        {gallery}
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>Cashier account</h2>
+          <p className="muted">Cashiers confirm one-time in-store campaign purchases for their own business only. The redemption screen is part of the campaign add-on and isn't in this release yet.</p>
+        </section>
       </div>
     </>
   );
@@ -82,7 +130,7 @@ function CreatorHome({ name }: { name: string }) {
   );
 }
 
-function BuyerHome({ name, manager }: { name: string; manager: boolean }) {
+function BuyerHome({ name, manager, gallery }: { name: string; manager: boolean; gallery: ReactNode }) {
   const { data: bookings } = useApi<BookingSummary[]>("/bookings");
   const active = (bookings ?? []).filter((booking) => booking.status !== "approved");
   const review = active.filter((booking) => booking.status === "delivered");
@@ -90,6 +138,7 @@ function BuyerHome({ name, manager }: { name: string; manager: boolean }) {
     <>
       <PageHead title="Hi " outline={name} sub="find creators, follow bookings, approve work" actions={<Link className="btn btn-primary btn-sm" to="/creators">Find a creator</Link>} />
       <div className="stack-lg">
+        {gallery}
         {review.length > 0 && (
           <section className="card tinted">
             <h2>Ready for your review</h2>
