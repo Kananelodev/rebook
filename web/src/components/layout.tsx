@@ -41,6 +41,8 @@ export function PublicLayout() {
           <nav className="row" aria-label="Footer" style={{ gap: 20 }}>
             <Link to="/creators">Find creators</Link>
             <Link to="/academy">Academy</Link>
+            <Link to="/?for=business">For businesses</Link>
+            <Link to="/?for=creators">For creators</Link>
             <Link to="/signup">Join free</Link>
             <Link to="/signin">Sign in</Link>
             <Link to="/terms">Terms and Conditions</Link>

@@ -15,9 +15,9 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   const business = await (await browser.newContext()).newPage();
 
   // Landing → sign up as a creator
-  await creator.goto("/");
+  await creator.goto("/?for=creators");
   await shot(creator, "01-landing");
-  await creator.getByRole("link", { name: "Start free" }).click();
+  await creator.getByRole("link", { name: "Join free" }).first().click();
   await creator.getByLabel("Your name").fill("Ayanda Zulu");
   await creator.getByLabel("Email").fill(`${handle}@example.com`);
   await creator.getByLabel("Password").fill("a-strong-password");
