@@ -193,13 +193,17 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   const { client, base } = await startApp(t);
   const thando = client();
   await thando.demo("demo-thando");
+  const thandoSeededAssets = (await thando.get("/api/vault/assets")).assets;
   const asset = await thando.upload("/api/vault/assets?filename=private.png", png(3));
   const naledi = client();
   await naledi.demo("demo-naledi");
   for (const suffix of ["", "/download", "/preview"]) {
     await naledi.get(`/api/vault/assets/${asset.id}${suffix}`, 404);
   }
-  assert.deepEqual((await naledi.get("/api/vault/assets")).assets.length, 1); // only Naledi's own seeded file
+  const nalediAssets = (await naledi.get("/api/vault/assets")).assets;
+  const thandoAssetIds = new Set([asset.id, ...thandoSeededAssets.map((entry) => entry.id)]);
+  assert.ok(nalediAssets.some((entry) => entry.filename === "studio-session.jpg"));
+  assert.ok(nalediAssets.every((entry) => !thandoAssetIds.has(entry.id)));
   const cashier = client();
   await cashier.demo("demo-cashier");
   await cashier.get("/api/vault/assets", 403);
@@ -210,7 +214,7 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   const exported = await thando.call("/api/vault/export", { status: 200 });
   assert.match(exported.headers.get("content-disposition"), /^attachment/);
   const archive = exported.data;
-  assert.equal(archive.assets.length, 3);
+  assert.deepEqual(archive.assets.map((entry) => entry.id).sort(), [...thandoAssetIds].sort());
   for (const entry of archive.assets) assert.equal(sha256(Buffer.from(entry.contentBase64, "base64")), entry.sha256);
 
   // CSRF: unsafe requests without the custom header are refused, even with a valid session.
