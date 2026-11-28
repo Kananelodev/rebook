@@ -14,7 +14,8 @@
     "test:unit": "node --experimental-transform-types --disable-warning=ExperimentalWarning --test \"tests/unit/**/*.check.*\"",
     "test:api": "node --experimental-transform-types --disable-warning=ExperimentalWarning --test \"tests/integration/**/*.check.*\"",
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
+    "photos:grade": "node scripts/grade-photos.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

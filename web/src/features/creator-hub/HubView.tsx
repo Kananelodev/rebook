@@ -14,13 +14,14 @@ export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: bo
   const bookTo = hub.services.length === 1 ? `/c/${hub.handle}/book/${hub.services[0]!.id}` : "#services";
   return (
     <div className="stack-lg">
-      <Stage photo="hub" height={300} spark="var(--blue)"
+      <Stage photo={hub.avatarUrl ?? "hub"} height={300} spark="var(--blue)"
         note={bookable ? <span className="bubble bubble-ink" style={{ fontSize: 12 }}>open for bookings</span> : undefined} />
 
       <section className="stack-sm" style={{ gap: 4 }}>
         <h1 style={{ fontSize: 32 }}>{hub.displayName}</h1>
         {hub.discipline && <p className="serif-lg" style={{ color: "var(--wine)" }}>{hub.discipline.toLowerCase()}</p>}
         {hub.location && <p className="meta muted">{hub.location}</p>}
+        {hub.sample && <p className="meta" style={{ color: "var(--wine)" }}>Sample profile · AI-generated photos</p>}
       </section>
 
       <div className="grid-3" style={{ gap: 8 }}>

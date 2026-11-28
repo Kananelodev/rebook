@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { initials, money } from "../../lib/format.ts";
+import { money } from "../../lib/format.ts";
+import { Avatar } from "../../components/Avatar.tsx";
 import type { CreatorCard } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { MapPinIcon, SearchIcon } from "../../components/icons.tsx";
@@ -32,15 +33,20 @@ export function Directory() {
         <div className="card"><EmptyState icon={<SearchIcon />} title="No creators match that search">Try a different word, like "photo" or a city.</EmptyState></div>
       )}
       {data && data.length > 0 && (
-        <div className="grid-3">
+        <div className="grid-cards">
           {data.map((creator) => (
             <Link key={creator.handle} to={`/c/${creator.handle}`} className="card creator-card">
               {creator.coverUrl
                 ? <img src={creator.coverUrl} alt="" loading="lazy" />
-                : <div className="ph" style={{ display: "grid", placeItems: "center" }}><span className="avatar">{initials(creator.displayName)}</span></div>}
+                : <div className="ph" style={{ display: "grid", placeItems: "center" }}><Avatar name={creator.displayName} src={creator.avatarUrl} /></div>}
               <div className="body">
-                <span className="strong">{creator.displayName}</span>
-                <span className="small muted">{creator.discipline}</span>
+                <div className="row">
+                  <Avatar name={creator.displayName} src={creator.avatarUrl} small />
+                  <div className="stack-sm" style={{ gap: 2 }}>
+                    <span className="strong">{creator.displayName}</span>
+                    <span className="small muted">{creator.discipline}</span>
+                  </div>
+                </div>
                 <span className="row-between small">
                   {creator.location ? <span className="row muted" style={{ gap: 4 }}><MapPinIcon width={14} />{creator.location}</span> : <span />}
                   {creator.fromPriceCents !== null && <span className="strong">From {money(creator.fromPriceCents)}</span>}

@@ -1,3 +1,4 @@
+import { demoAvatarUrl } from "../domains/accounts/demo-avatars.ts";
 import { HttpError, readJson } from "../http.mjs";
 
 export const sessionCookieName = "rb_session";
@@ -29,6 +30,7 @@ export function describeMe(actor, hub) {
   return {
     userId: actor.userId,
     displayName: actor.displayName,
+    avatarUrl: demoAvatarUrl(actor.userId),
     roles: actor.roles,
     memberships: actor.memberships,
     ...(actor.roles.includes("creator") ? { creatorHandle: hub.handleFor(actor.userId) ?? null } : {}),
@@ -54,7 +56,7 @@ export function authRoutes(router, { accounts, config, hub }) {
     return withSession(200, accounts.signIn(body.email, body.password));
   });
 
-  router.get("/api/auth/demo-profiles", () => [200, accounts.listDemoProfiles()]);
+  router.get("/api/auth/demo-profiles", () => [200, accounts.listDemoProfiles().map((profile) => ({ ...profile, avatarUrl: demoAvatarUrl(profile.userId) }))]);
 
   router.post("/api/auth/demo", async (ctx) => {
     const body = await readJson(ctx.request, 1024);

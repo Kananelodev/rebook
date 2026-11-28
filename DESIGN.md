@@ -17,6 +17,12 @@ colors:
   warn: "#7A4B00"
   error: "#A3122C"
   info: "#2C5597"
+  on-ink-muted: "#CBBFC0"
+  on-ink-body: "#E6DCDD"
+  placeholder: "#776A6B"
+  halftone-light: "#CFCFCF"
+  halftone-mid: "#8E8E8E"
+  halftone-dark: "#4E4E4E"
 typography:
   poster:
     fontFamily: "Montserrat, Arial Black, Arial, sans-serif"

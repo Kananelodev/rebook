@@ -16,6 +16,10 @@
   --dot: #c9c6be;
   --halftone-a: #cfcfcf;
   --halftone-b: #4e4e4e;
+  --halftone-mid: #8e8e8e;
+  --on-ink-muted: #cbbfc0;
+  --on-ink-body: #e6dcdd;
+  --placeholder: #776a6b;
 
   /* Status (AA on paper and on their own tints) */
   --ok: #1e5e2e;

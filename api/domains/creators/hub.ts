@@ -1,3 +1,4 @@
+import { demoAvatarUrl } from "../accounts/demo-avatars.ts";
 /**
  * Creator Hub (D4): a professional profile that does not depend on any social
  * media account. Portfolio items come from the creator's Vault, but only after
@@ -220,7 +221,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
         service: services.some((service) => service.published),
         published: Boolean(profile?.published),
       };
-      return { profile, items, services, checklist };
+      return { profile, items, services, checklist, avatarUrl: demoAvatarUrl(actor.userId) };
     },
 
     saveProfile(actor: Actor, input: Record<string, unknown>, now = new Date()): Profile {
@@ -375,6 +376,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
         .get(row.user_id)!.n);
       return {
         handle: profile.handle,
+        avatarUrl: demoAvatarUrl(String(row.user_id)),
+        // Fictional seeded creators are labelled as samples on their public page.
+        sample: Boolean(db.prepare("SELECT is_demo FROM users WHERE id = ?").get(row.user_id)?.is_demo),
         displayName: profile.displayName,
         discipline: profile.discipline,
         location: profile.location,
@@ -407,6 +411,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
         ORDER BY p.updated_at DESC LIMIT 100`).all(term, term, term)
         .map((row) => ({
           handle: String(row.handle),
+          avatarUrl: demoAvatarUrl(String(row.user_id)),
           displayName: String(row.display_name),
           discipline: String(row.discipline),
           location: String(row.location),

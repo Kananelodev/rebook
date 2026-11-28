@@ -38,8 +38,9 @@ export function PosterTitle({ solid, outline, as: Tag = "h1", className = "", st
  * over the halftone placeholder, so dropping a photo in needs no code change.
  */
 export function photoFill(name?: string): CSSProperties {
-  const halftone = "radial-gradient(rgba(0,0,0,0.28) 1px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(180deg, #cfcfcf, #4e4e4e) #8e8e8e";
-  return { background: name ? `url("/photos/${name}.jpg") center / cover no-repeat, ${halftone}` : halftone };
+  const halftone = "radial-gradient(rgba(0,0,0,0.28) 1px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(180deg, var(--halftone-a), var(--halftone-b)) var(--halftone-mid)";
+  const src = name && (name.startsWith("/") ? name : `/photos/${name}.jpg`);
+  return { background: src ? `url("${src}") center top / cover no-repeat, ${halftone}` : halftone };
 }
 
 /**

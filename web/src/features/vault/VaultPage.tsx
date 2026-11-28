@@ -60,7 +60,7 @@ function Vault() {
               <p className="row meta" style={{ gap: 6, marginTop: 10, color: "var(--fog)" }}><LockIcon width={14} />Private to you</p>
             </div>
             <div className="stage dotted" style={{ height: 170 }}>
-              <div className="halftone" aria-hidden="true" style={{ ...photoFill("vault"), position: "absolute", left: 22, top: 20, width: 130, height: 130, borderRadius: 10, transform: "rotate(-4deg)" }} />
+              <div className="halftone" aria-hidden="true" style={{ ...photoFill(latest && /.(png|jpe?g|webp|gif)$/i.test(latest.filename) ? `/api/vault/assets/${latest.id}/preview` : "vault"), position: "absolute", left: 22, top: 20, width: 130, height: 130, borderRadius: 10, transform: "rotate(-4deg)" }} />
               <p className="bubble bubble-wine bubble-right" style={{ position: "absolute", right: 16, top: 22, maxWidth: 170, fontSize: 13 }}>
                 {latest ? "Fingerprint saved. Nobody can quietly swap this file." : "Upload a file and its fingerprint is saved here."}
               </p>
@@ -73,7 +73,7 @@ function Vault() {
                 <div style={{ flexDirection: "column", gap: 6, border: 0 }}><dt>SHA-256 fingerprint</dt><dd className="hash" style={{ textAlign: "left" }}>{latest.sha256}</dd></div>
               </dl>
             )}
-            <p className="small" style={{ color: "#c9bfc0", lineHeight: 1.45 }}>{data.notice}</p>
+            <p className="small" style={{ color: "var(--on-ink-muted)", lineHeight: 1.45 }}>{data.notice}</p>
             <div className="row" style={{ gap: 10 }}>
               <div className="meter grow" role="meter" aria-valuenow={Math.round((data.usage.bytes / data.usage.maxBytes) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Vault storage used">
                 <span style={{ width: `${Math.min(100, (data.usage.bytes / data.usage.maxBytes) * 100)}%` }} />
