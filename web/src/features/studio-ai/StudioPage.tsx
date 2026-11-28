@@ -7,7 +7,8 @@ import type { Draft } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { RoleGate } from "../../components/layout.tsx";
 import { SparklesIcon } from "../../components/icons.tsx";
-import { Button, EmptyState, ErrorState, Field, Notice, PageHead, StatusChip } from "../../components/ui.tsx";
+import { Button, EmptyState, ErrorState, Field, Notice, StatusChip } from "../../components/ui.tsx";
+import { Sparkle } from "../../components/brand.tsx";
 
 const platformOptions = ["Instagram", "TikTok", "YouTube", "Facebook", "LinkedIn", "X"];
 
@@ -26,11 +27,9 @@ function Studio({ kind }: { kind: "production_plan" | "brief" }) {
   const creator = kind === "production_plan";
   return (
     <>
-      <PageHead
-        title={creator ? "Studio AI" : "Briefs"}
-        sub={creator
-          ? "Turn a project idea into a production plan, a shot list and captions for each platform."
-          : "Describe what you need and get a clear brief to send to a creator."}
+      <StudioHeader
+        title={creator ? ["STU", "DIO"] : ["BRI", "EFS"]}
+        tagline={creator ? "from idea to a plan you can shoot" : "say what you need, get a brief a creator can follow"}
       />
       <div className="stack-lg">
         {!config.aiEnabled && (
@@ -59,6 +58,26 @@ function Studio({ kind }: { kind: "production_plan" | "brief" }) {
         </section>
       </div>
     </>
+  );
+}
+
+/** The sky poster header from the brand screens: white solid/outline title, serif tagline, optional request bubble. */
+export function StudioHeader({ title, tagline, request, meta }:
+  { title: [string, string]; tagline: string; request?: string; meta?: React.ReactNode }) {
+  return (
+    <section className="tile tile-sky poster-light" style={{ position: "relative", padding: "20px 20px 22px", marginBottom: 24, overflow: "hidden" }}>
+      <span className="meta" aria-hidden="true" style={{ position: "absolute", right: 8, top: 96, writingMode: "vertical-rl" }}>rebook · studio ai</span>
+      <h1 className="poster" style={{ fontSize: "clamp(48px, 13vw, 64px)", color: "var(--white)" }} aria-label={title.join("")}>
+        <span aria-hidden="true">{title[0]}</span><span className="outline" aria-hidden="true">{title[1]}</span>
+      </h1>
+      <div className="row" style={{ marginTop: 4, gap: 10 }}><p className="serif-lg">{tagline}</p>{meta}</div>
+      {request && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+          <p className="bubble bubble-ink bubble-right" style={{ maxWidth: 300, marginRight: 14 }}>{request}</p>
+        </div>
+      )}
+      <Sparkle size={30} color="var(--wine)" style={{ position: "absolute", right: 20, top: 44 }} />
+    </section>
   );
 }
 

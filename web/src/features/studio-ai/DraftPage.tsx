@@ -5,7 +5,9 @@ import { dateTime } from "../../lib/format.ts";
 import type { BriefContent, Draft, PlanContent } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { DownloadIcon, PlusIcon } from "../../components/icons.tsx";
-import { Button, CopyButton, ErrorState, Field, Notice, PageHead, PageLoader, StatusChip, useToast } from "../../components/ui.tsx";
+import { Button, CopyButton, ErrorState, Field, Notice, PageLoader, StatusChip, useToast } from "../../components/ui.tsx";
+import { StudioHeader } from "./StudioPage.tsx";
+import { Sparkle } from "../../components/brand.tsx";
 
 export function DraftPage() {
   const { id = "" } = useParams();
@@ -54,34 +56,36 @@ export function DraftPage() {
 
   return (
     <>
-      <PageHead
-        back={{ to: "/app/studio", label: isPlan ? "Studio AI" : "Briefs" }}
-        title={content.title || "Untitled"}
-        sub={<span className="row" style={{ gap: 8 }}>
-          <StatusChip status={data.status} label={data.status === "approved" ? "Approved" : "Draft"} />
-          <span>{data.source === "ai" ? "AI draft" : "Template"} · {data.approvedAt ? `approved ${dateTime(data.approvedAt)}` : `updated ${dateTime(data.updatedAt)}`}</span>
-        </span>}
-        actions={editable ? (
-          <>
-            <Button onClick={save} disabled={!dirty} loading={saving}>Save</Button>
-            <Button variant="primary" onClick={approve}>Approve</Button>
-          </>
-        ) : isPlan ? (
+      <Link className="back" to="/app/studio">← {isPlan ? "Studio AI" : "Briefs"}</Link>
+      <StudioHeader title={isPlan ? ["STU", "DIO"] : ["BRI", "EFS"]}
+        tagline={isPlan ? "from idea to a plan you can shoot" : "a brief a creator can follow"}
+        request={requestText(data)}
+        meta={<StatusChip status={data.status} label={data.status === "approved" ? "Approved" : "Draft"} />} />
+      <div className="row-between" style={{ marginBottom: 16 }}>
+        <div>
+          <h2>{content.title || "Untitled"}</h2>
+          <p className="meta muted" style={{ marginTop: 6 }}>{data.source === "ai" ? "AI draft" : "Template"} · {data.approvedAt ? `approved ${dateTime(data.approvedAt)}` : `updated ${dateTime(data.updatedAt)}`}</p>
+        </div>
+        {!editable && (isPlan ? (
           <Button variant="primary" onClick={() => downloadPack(content as PlanContent)}><DownloadIcon />Publishing pack</Button>
         ) : (
           <Link className="btn btn-primary" to="/creators">Book a creator with this brief</Link>
-        )}
-      />
+        ))}
+      </div>
       <div className="stack-lg">
         {data.notice && editable && <Notice tone={data.source === "ai" ? "info" : "warning"}>{data.notice}</Notice>}
         {!editable && <Notice tone="success">Approved. Approved drafts are locked so everyone works from the same version. Start a new draft to make changes.</Notice>}
         {problem && <Notice tone="error">{problem}</Notice>}
+        {isPlan && <PlanSummary plan={content as PlanContent} />}
         {isPlan
           ? <PlanEditor content={content as PlanContent} onChange={setContent} editable={editable} />
           : <BriefEditor content={content as BriefContent} onChange={setContent} editable={editable} />}
         {editable && (
-          <div className="row">
-            <Button variant="primary" onClick={approve}>Approve</Button>
+          <div className="stack-sm">
+            <div className="cta-bar" style={{ marginTop: 0 }}>
+              <Button onClick={save} disabled={!dirty} loading={saving}>{dirty ? "Save edits" : "Saved"}</Button>
+              <Button variant="primary" onClick={approve} style={{ flex: 1.4 }}>Approve {isPlan ? "plan" : "brief"}</Button>
+            </div>
             <Button variant="ghost" onClick={async () => {
               await api(`/studio/drafts/${id}`, { method: "DELETE" }).catch(() => {});
               navigate("/app/studio");
@@ -91,6 +95,40 @@ export function DraftPage() {
       </div>
     </>
   );
+}
+
+/** The comp's compact "draft plan" card: the whole plan in five numbered lines, built from its own content. */
+function PlanSummary({ plan }: { plan: PlanContent }) {
+  const rows: [string, string][] = [
+    ["The idea", plan.summary],
+    ["Shoot", `${plan.checklist.length} checks on your list · ${plan.schedule.length}-step schedule`],
+    ["Clips", plan.clipIdeas[0] ?? "Three short clips from the main piece"],
+    ["Publish", plan.captions.map((caption) => caption.platform).join(", ") + " captions ready to copy"],
+    ["Protect", "Save the raw files to your Vault before you post"],
+  ];
+  return (
+    <section className="card stack-sm" aria-label="Plan summary">
+      <p className="row meta muted" style={{ gap: 8 }}><Sparkle size={16} color="var(--wine)" />Draft plan · you approve</p>
+      <ol className="list" style={{ marginTop: 4 }}>
+        {rows.map(([title, text], index) => (
+          <li key={title} style={{ display: "flex", gap: 12, padding: "10px 0" }}>
+            <span className="meta" style={{ color: "var(--wine)", fontWeight: 700, width: 22, flex: "none", fontSize: 12 }}>{String(index + 1).padStart(2, "0")}</span>
+            <span><span className="strong">{title}</span><br /><span className="small muted">{text}</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** The original ask, in the creator's words, for the request bubble. */
+function requestText(draft: Draft): string {
+  const input = draft.input as Record<string, string | string[]>;
+  const sentence = (value: unknown) => String(value ?? "").trim().replace(/\.+$/, "");
+  const part = (value: unknown, prefix = "") => (sentence(value) ? ` ${prefix}${sentence(value)}.` : "");
+  return draft.kind === "production_plan"
+    ? `${sentence(input.project)}.${part(input.goal, "Goal: ")}${part(input.budget, "Budget: ")}${part(input.equipment, "Kit: ")}`.trim()
+    : `${sentence(input.product)}.${part(input.goal, "Goal: ")}${part(input.timeline)}`.trim();
 }
 
 function downloadPack(plan: PlanContent) {
@@ -118,8 +156,8 @@ function TextField({ label, value, onChange, editable, multiline, max }:
 }
 
 /** A list edited one item per line. */
-function ListField({ label, items, onChange, editable, numbered }:
-  { label: string; items: string[]; onChange: (items: string[]) => void; editable: boolean; numbered?: boolean }) {
+function ListField({ label, items, onChange, editable, numbered, bare }:
+  { label: string; items: string[]; onChange: (items: string[]) => void; editable: boolean; numbered?: boolean; bare?: boolean }) {
   const [text, setText] = useState(items.join("\n"));
   const joined = items.join("\n");
   const clean = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
@@ -130,7 +168,7 @@ function ListField({ label, items, onChange, editable, numbered }:
   if (!editable) {
     const Tag = numbered ? "ol" : "ul";
     return (
-      <div className="stack-sm"><span className="caption">{label.toUpperCase()}</span>
+      <div className="stack-sm">{!bare && <span className="caption">{label.toUpperCase()}</span>}
         <Tag style={{ margin: 0, paddingLeft: 20 }} className="stack-sm">{items.map((item) => <li key={item}>{item}</li>)}</Tag></div>
     );
   }
@@ -155,9 +193,9 @@ function PlanEditor({ content, onChange, editable }: { content: PlanContent; onC
       </section>
       <div className="grid-2">
         <section className="card stack"><h2 style={{ margin: 0 }}>Outline</h2>
-          <ListField label="Steps" items={content.outline} onChange={set("outline")} editable={editable} numbered /></section>
+          <ListField label="Steps" bare items={content.outline} onChange={set("outline")} editable={editable} numbered /></section>
         <section className="card stack"><h2 style={{ margin: 0 }}>Shot and audio checklist</h2>
-          <ListField label="Checklist" items={content.checklist} onChange={set("checklist")} editable={editable} /></section>
+          <ListField label="Checklist" bare items={content.checklist} onChange={set("checklist")} editable={editable} /></section>
       </div>
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Schedule</h2>
@@ -180,7 +218,7 @@ function PlanEditor({ content, onChange, editable }: { content: PlanContent; onC
       </section>
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Short-form clip ideas</h2>
-        <ListField label="Clip ideas" items={content.clipIdeas} onChange={set("clipIdeas")} editable={editable} numbered />
+        <ListField label="Clip ideas" bare items={content.clipIdeas} onChange={set("clipIdeas")} editable={editable} numbered />
       </section>
       <section className="card stack">
         <h2 style={{ margin: 0 }}>Captions</h2>

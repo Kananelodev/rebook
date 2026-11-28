@@ -85,14 +85,22 @@ export function ErrorState({ error, retry }: { error: Error; retry?: () => void 
   );
 }
 
-export function PageHead({ title, sub, actions, back }: { title: string; sub?: ReactNode; actions?: ReactNode; back?: { to: string; label: string } }) {
+/**
+ * Page title as a poster headline. `outline` is the outlined second half (STU|DIO);
+ * a string `sub` is the serif tagline, anything else renders as a plain row.
+ */
+export function PageHead({ title, outline, sub, actions, back }:
+  { title: string; outline?: string; sub?: ReactNode; actions?: ReactNode; back?: { to: string; label: string } }) {
   return (
     <>
       {back && <Link className="back" to={back.to}>← {back.label}</Link>}
       <div className="page-head">
-        <div>
-          <h1>{title}</h1>
-          {sub && <p>{sub}</p>}
+        <div className="grow">
+          <h1 aria-label={outline ? title + outline : undefined}>
+            <span aria-hidden={outline ? true : undefined}>{title}</span>
+            {outline && <span className="outline outline-ink" aria-hidden="true">{outline}</span>}
+          </h1>
+          {sub && (typeof sub === "string" ? <p className="sub">{sub}</p> : <div className="muted small" style={{ marginTop: 8 }}>{sub}</div>)}
         </div>
         {actions && <div className="row">{actions}</div>}
       </div>

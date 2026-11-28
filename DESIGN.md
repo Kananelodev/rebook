@@ -1,0 +1,128 @@
+---
+name: Rebook
+description: The digital home for creatives. Poster type, paper and stickers.
+colors:
+  paper: "#F2F1EE"
+  white: "#FFFFFF"
+  fog: "#D9D9DB"
+  linen: "#E9E5D6"
+  linen-line: "#CFC9B6"
+  sky: "#A8C8EA"
+  wine: "#7B0A24"
+  wine-tint: "#F2D6DC"
+  ink: "#1C0D0E"
+  ink-soft: "#4A3B3C"
+  signal-blue: "#3A6BB3"
+  ok: "#1E5E2E"
+  warn: "#7A4B00"
+  error: "#A3122C"
+  info: "#2C5597"
+typography:
+  poster:
+    fontFamily: "Montserrat, Arial Black, Arial, sans-serif"
+    fontSize: "clamp(64px, 15vw, 224px)"
+    fontWeight: 900
+    lineHeight: 0.86
+    letterSpacing: "-0.04em"
+  headline:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "34px"
+    fontWeight: 900
+    lineHeight: 0.98
+    letterSpacing: "-0.03em"
+  title:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "22px"
+    fontWeight: 800
+    lineHeight: 1.1
+  body:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "16px"
+    fontWeight: 500
+    lineHeight: 1.5
+  accent:
+    fontFamily: "Instrument Serif, Georgia, serif"
+    fontSize: "22px"
+    fontWeight: 400
+    lineHeight: 1.15
+  label:
+    fontFamily: "Space Mono, ui-monospace, monospace"
+    fontSize: "11px"
+    fontWeight: 400
+    letterSpacing: "0.1em"
+rounded:
+  sm: "10px"
+  input: "14px"
+  md: "16px"
+  lg: "22px"
+  pill: "999px"
+spacing:
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "5": "24px"
+  "6": "32px"
+  "7": "48px"
+  "8": "64px"
+  "9": "96px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+    padding: "0 24px"
+  button-primary-hover:
+    backgroundColor: "{colors.wine}"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    height: "52px"
+  button-sky:
+    backgroundColor: "{colors.sky}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+  input:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.input}"
+    height: "52px"
+  tile-wine:
+    backgroundColor: "{colors.wine}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.lg}"
+  tile-ink:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.lg}"
+  bubble-ink:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.white}"
+    rounded: "16px 16px 16px 4px"
+---
+
+# Design System: Rebook
+
+<!-- impeccable:design-map -->
+Name: Rebook
+Colors: primary: ink #1C0D0E; secondary: sky #A8C8EA; neutral: paper #F2F1EE; primary: wine #7B0A24; secondary: signal-blue #3A6BB3; neutral: linen #E9E5D6; neutral: fog #D9D9DB
+Fonts: Montserrat (poster, headline, title, body); Instrument Serif (accent); Space Mono (label)
+Spacing: 1 4px, 2 8px, 3 12px, 4 16px, 5 24px, 6 32px, 7 48px, 8 64px, 9 96px
+Radius: sm 10px, input 14px, md 16px, lg 22px, pill 999px
+North Star: "The Creator's Poster"
+Rules:
+- The One Pop Rule. Each region has one saturated accent.
+- The Split Rule. A poster title is one word split into a solid half and an outlined half (stroke 2–3px, tracking -0.005em on the outline so the strokes don't cross).
+Don't:
+- Don't put a mono label or tag above a heading.
+- Don't use gradient text, glass, or hard offset shadows.
+- Don't add a second accent colour inside a tile.
+- Don't show placeholder "PHOTO" labels.
+Do:
+- Do label every money figure as simulated or sample.
+- Do keep the serif to a single line or phrase.
+- Do theme browser surfaces: wine text selection, a signal-blue focus ring, an ink scrollbar.
+Map: web/public/photos/
+Full: .impeccable/design-full.md (read a section when you need its detail)

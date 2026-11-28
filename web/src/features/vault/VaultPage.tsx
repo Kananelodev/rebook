@@ -7,7 +7,8 @@ import type { Asset } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { RoleGate } from "../../components/layout.tsx";
 import { DownloadIcon, FileIcon, FingerprintIcon, LockIcon, ShieldIcon, UploadIcon } from "../../components/icons.tsx";
-import { Button, EmptyState, ErrorState, Field, Notice, PageHead, PageLoader, useToast } from "../../components/ui.tsx";
+import { Button, EmptyState, ErrorState, Field, Notice, PageLoader, useToast } from "../../components/ui.tsx";
+import { photoFill, Sparkle } from "../../components/brand.tsx";
 
 const maxBytes = 5 * 1024 * 1024;
 const imageName = /\.(png|jpe?g|webp|gif)$/i;
@@ -32,32 +33,58 @@ function Vault() {
   const [exporting, setExporting] = useState(false);
 
   if (loading && !data) return <PageLoader />;
+  const latest = data?.assets[0];
+  const exportArchive = async () => {
+    if (!data) return;
+    setExporting(true);
+    try {
+      await downloadFile("/vault/export", `rebook-vault-${new Date().toISOString().slice(0, 10)}.json`);
+      toast(`Exported ${data.assets.length} original${data.assets.length === 1 ? "" : "s"} with their records.`);
+    } catch (failure) {
+      toast(errorMessage(failure), "error");
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <>
-      <PageHead
-        title="Creator Vault"
-        sub="A private, portable archive of your original work. Only you can see these files."
-        actions={data && data.assets.length > 0 && (
-          <Button loading={exporting} onClick={async () => {
-            setExporting(true);
-            try {
-              await downloadFile("/vault/export", `rebook-vault-${new Date().toISOString().slice(0, 10)}.json`);
-              toast(`Exported ${data.assets.length} original${data.assets.length === 1 ? "" : "s"} with their records.`);
-            } catch (failure) {
-              toast(errorMessage(failure), "error");
-            } finally {
-              setExporting(false);
-            }
-          }}><DownloadIcon />Export archive</Button>
-        )}
-      />
       {error && <ErrorState error={error} retry={reload} />}
       {data && (
         <div className="stack-lg">
-          <Notice tone="info">
-            <span className="row" style={{ gap: 6 }}><LockIcon width={16} /> <strong>Private by default.</strong></span>
-            {data.notice}
-          </Notice>
+          <section className="tile tile-ink stack" aria-labelledby="vault-title" style={{ padding: "24px 20px" }}>
+            <div>
+              <h1 id="vault-title" className="poster" style={{ fontSize: "clamp(38px, 11.5vw, 60px)" }} aria-label="Protected">
+                <span aria-hidden="true">PRO</span><span className="outline" aria-hidden="true">TECTED</span>
+              </h1>
+              <p className="serif-lg" style={{ color: "var(--sky)", marginTop: 6 }}>your work, on record</p>
+              <p className="row meta" style={{ gap: 6, marginTop: 10, color: "var(--fog)" }}><LockIcon width={14} />Private to you</p>
+            </div>
+            <div className="stage dotted" style={{ height: 170 }}>
+              <div className="halftone" aria-hidden="true" style={{ ...photoFill("vault"), position: "absolute", left: 22, top: 20, width: 130, height: 130, borderRadius: 10, transform: "rotate(-4deg)" }} />
+              <p className="bubble bubble-wine bubble-right" style={{ position: "absolute", right: 16, top: 22, maxWidth: 170, fontSize: 13 }}>
+                {latest ? "Fingerprint saved. Nobody can quietly swap this file." : "Upload a file and its fingerprint is saved here."}
+              </p>
+              <Sparkle size={26} color="var(--blue)" style={{ position: "absolute", right: 28, bottom: 18 }} />
+            </div>
+            {latest && (
+              <dl className="record">
+                <div><dt>Latest file</dt><dd>{latest.filename}</dd></div>
+                <div><dt>Uploaded</dt><dd>{dateTime(latest.uploadedAt)}</dd></div>
+                <div style={{ flexDirection: "column", gap: 6, border: 0 }}><dt>SHA-256 fingerprint</dt><dd className="hash" style={{ textAlign: "left" }}>{latest.sha256}</dd></div>
+              </dl>
+            )}
+            <p className="small" style={{ color: "#c9bfc0", lineHeight: 1.45 }}>{data.notice}</p>
+            <div className="row" style={{ gap: 10 }}>
+              <div className="meter grow" role="meter" aria-valuenow={Math.round((data.usage.bytes / data.usage.maxBytes) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Vault storage used">
+                <span style={{ width: `${Math.min(100, (data.usage.bytes / data.usage.maxBytes) * 100)}%` }} />
+              </div>
+              <span className="meta" style={{ color: "var(--fog)" }}>{bytes(data.usage.bytes)} / {bytes(data.usage.maxBytes)}</span>
+            </div>
+            <div className="cta-bar" style={{ marginTop: 4 }}>
+              <Button className="btn-outline-light" loading={exporting} disabled={data.assets.length === 0} onClick={exportArchive}>Export archive</Button>
+              <a className="btn btn-sky" href="#upload-heading">Add new work</a>
+            </div>
+          </section>
           <UploadCard onUploaded={reload} usage={data.usage} />
           <section className="card" aria-labelledby="originals">
             <div className="row-between" style={{ marginBottom: 12 }}>
@@ -86,7 +113,6 @@ function UploadCard({ onUploaded, usage }: { onUploaded: () => void; usage: Vaul
   const [details, setDetails] = useState({ project: "", version: "", publicationUrl: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const percent = Math.min(100, Math.round((usage.bytes / usage.maxBytes) * 100));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -114,11 +140,8 @@ function UploadCard({ onUploaded, usage }: { onUploaded: () => void; usage: Vaul
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="upload-heading">
       <div className="row-between">
-        <h2 id="upload-heading" style={{ margin: 0 }}>Upload an original</h2>
-        <span className="subtle">{bytes(usage.bytes)} of {bytes(usage.maxBytes)} used</span>
-      </div>
-      <div className="meter" role="meter" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Vault storage used">
-        <span style={{ width: `${percent}%` }} />
+        <h2 id="upload-heading" style={{ margin: 0, scrollMarginTop: 80 }}>Upload an original</h2>
+        <span className="subtle">{usage.count} of {usage.maxCount} files</span>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       <Field label="File" hint="Up to 5 MB. Images can later be published to your Creator Hub.">
