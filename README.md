@@ -41,19 +41,28 @@ For role-specific requests, send the session token as `Authorization: Bearer <to
 The result includes the redemption ID, sale amount and bonus fields for D8.
 The demo uses the production lane with zero bonus, and shows the brief's
 unsponsored mentor share as part of simulated settlement. It requires no live
-payment provider. There is no browser UI in this branch.
+payment provider. The Creator Vault is the first screen with a browser UI (below).
 
-### Creator Vault demo
+### Creator Vault demo (#19)
 
-Sign in as a creator and use these endpoints with the session's bearer token.
+Run `npm run demo`, open <http://127.0.0.1:3000> in a browser, and choose **Thando** (creator).
+The Vault page lets the creator:
+
+- upload an original (up to 5 MiB) with an optional project, version and publication link
+- see each file's server-recorded upload time and SHA-256 fingerprint
+- download the original bytes, or export the whole archive as one JSON file
+- check any local file against their Vault (the fingerprint is calculated in the browser)
+
+Sign in as **Naledi** to confirm one creator cannot see another's files.
 
 | Action | Request |
 |---|---|
-| Upload original | `POST /demo/vault/assets?filename=original.png` with `Content-Type: application/octet-stream` and the raw file bytes |
+| Upload original | `POST /demo/vault/assets?filename=original.png[&project=…&version=…&publicationUrl=https://…]` with `Content-Type: application/octet-stream` and the raw file bytes |
+| List my originals | `GET /demo/vault/assets` |
 | Retrieve metadata | `GET /demo/vault/assets/:id` |
 | Download original | `GET /demo/vault/assets/:id/download` |
+| Export archive | `GET /demo/vault/export` (JSON: every record plus `contentBase64`) |
 
-The upload response includes the asset ID, filename, size, upload time and
-server-computed SHA-256 hash. Assets are private to their uploader. The
-in-memory demo accepts up to 5 MiB per file and resets on server restart.
-The hash verifies file integrity. It does not establish copyright ownership.
+Assets are private to their uploader. The in-memory demo holds up to 50 files
+(25 MiB total) and resets when the server restarts.
+The hash verifies file integrity. It does not establish copyright ownership or authorship.

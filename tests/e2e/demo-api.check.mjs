@@ -139,4 +139,65 @@ test("the Creator Vault preserves original bytes and only serves them to the own
   assert.match(download.headers.get("content-disposition"), /^attachment/);
   assert.equal(download.headers.get("cache-control"), "no-store");
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), raw);
+
+  const tagged = await fetch(collection + "?filename=shoot.jpg&project=Car-wash%20shoot&version=v1" +
+    "&publicationUrl=" + encodeURIComponent("https://example.com/post/1"), {
+    method: "POST", headers: { authorization: owner, "content-type": "application/octet-stream" },
+    body: Buffer.from("photo-bytes"),
+  });
+  assert.equal(tagged.status, 201);
+  const taggedRecord = await tagged.json();
+  assert.equal(taggedRecord.project, "Car-wash shoot");
+  assert.equal(taggedRecord.publicationUrl, "https://example.com/post/1");
+  const badLink = await fetch(collection + "?filename=x.jpg&publicationUrl=javascript:alert(1)", {
+    method: "POST", headers: { authorization: owner, "content-type": "application/octet-stream" },
+    body: raw,
+  });
+  assert.equal(badLink.status, 422);
+
+  const list = async (authorization) => fetch(collection, { headers: { authorization } });
+  const listed = await (await list(owner)).json();
+  assert.match(listed.notice, /does not prove copyright ownership/);
+  assert.deepEqual(listed.assets.map((entry) => entry.id), [taggedRecord.id, metadata.id]);
+  assert.deepEqual((await (await list(otherCreator)).json()).assets, []);
+  assert.equal((await list("")).status, 401);
+  assert.equal((await list(cashier)).status, 403);
+
+  const exported = await fetch(base + "/vault/export", { headers: { authorization: owner } });
+  assert.equal(exported.status, 200);
+  assert.match(exported.headers.get("content-disposition"), /^attachment; filename\*=UTF-8''rebook-vault-/);
+  const archive = await exported.json();
+  assert.equal(archive.assets.length, 2);
+  const exportedOriginal = archive.assets.find((entry) => entry.id === metadata.id);
+  assert.deepEqual(Buffer.from(exportedOriginal.contentBase64, "base64"), raw);
+  assert.equal((await fetch(base + "/vault/export", { headers: { authorization: otherCreator } })).status, 200);
+  assert.deepEqual((await (await fetch(base + "/vault/export", {
+    headers: { authorization: otherCreator },
+  })).json()).assets, []);
+  assert.equal((await fetch(base + "/vault/export", { headers: { authorization: cashier } })).status, 403);
+  assert.equal((await fetch(base + "/vault/export")).status, 401);
+});
+
+test("the demo server serves the web pages and nothing outside web/", async (t) => {
+  const server = createDemoServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  for (const [path, type] of [
+    ["/", "text/html"], ["/vault", "text/html"],
+    ["/web/features/vault/vault.js", "text/javascript"], ["/web/components/styles.css", "text/css"],
+  ]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get("content-type"), new RegExp("^" + type), path);
+    assert.match(response.headers.get("content-security-policy"), /default-src 'self'/, path);
+  }
+  for (const path of [
+    "/web/../package.json", "/web/%2e%2e/package.json", "/web/..%2fpackage.json",
+    "/web/routes/README.md", "/web/missing.js", "/web/%E0%A4%A", "/api/routes/demo-server.mjs",
+  ]) {
+    assert.equal((await fetch(origin + path)).status, 404, path);
+  }
 });

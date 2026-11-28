@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { pathToFileURL } from "node:url";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   AccountError, createDemoAccounts, requireBusinessRole, requireRole,
 } from "../domains/accounts/demo-accounts.ts";
@@ -11,7 +13,43 @@ import {
 import { creatorEarnings, earningsCsv, simulatedSettlement } from "../domains/payments/settlement.mjs";
 import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
 
-import { createDemoVault, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
+import { createDemoVault, integrityNotice, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
+
+const webRoot = fileURLToPath(new URL("../../web/", import.meta.url));
+const pages = new Map([
+  ["/", "routes/index.html"],
+  ["/vault", "routes/vault.html"],
+]);
+const staticTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+};
+const pageHeaders = {
+  "content-security-policy":
+    "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+};
+
+/** Serves the plain HTML/JS/CSS front end from web/ (GET only, allow-listed types). */
+async function serveWeb(path) {
+  const relative = pages.get(path) ?? (path.startsWith("/web/") ? decodeURIComponent(path.slice(5)) : undefined);
+  if (relative === undefined) return undefined;
+  const type = staticTypes[extname(relative)];
+  const file = resolve(webRoot, relative);
+  if (!type || !file.startsWith(webRoot.endsWith(sep) ? webRoot : webRoot + sep)) return undefined;
+  try {
+    return [200, await readFile(file), { "content-type": type, ...pageHeaders }];
+  } catch {
+    return undefined;
+  }
+}
+
+function attachmentName(filename) {
+  return encodeURIComponent(filename).replace(/[!'()*]/g,
+    (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase());
+}
 
 const businessId = "demo-dlamini-car-wash";
 const brief = { id: "car-wash-brief", businessId, status: "approved" };
@@ -78,6 +116,15 @@ export function createDemoServer() {
     const method = request.method;
     const authorization = request.headers.authorization;
     const actor = () => accounts.authenticate(authorization);
+    if (method === "GET" && !path.startsWith("/demo/")) {
+      try {
+        const page = await serveWeb(path);
+        if (page) return page;
+      } catch {
+        // Malformed escapes in the path fall through to 404.
+      }
+      return [404, { code: "NOT_FOUND" }];
+    }
     if (method === "GET" && path === "/demo/profiles") return [200, accounts.listProfiles()];
     if (method === "POST" && path === "/demo/sessions") {
       return [201, accounts.signIn((await readFields(request, { userId: "string" })).userId)];
@@ -95,7 +142,25 @@ export function createDemoServer() {
       }
       const content = await readBody(request, maxAssetBytes,
         new VaultError("TOO_LARGE", "Files must be 5 MiB or smaller."));
-      return [201, vault.save(signedIn, url.searchParams.get("filename") ?? "", content)];
+      const details = {
+        project: url.searchParams.get("project") ?? undefined,
+        version: url.searchParams.get("version") ?? undefined,
+        publicationUrl: url.searchParams.get("publicationUrl") ?? undefined,
+      };
+      return [201, vault.save(signedIn, url.searchParams.get("filename") ?? "", content, details)];
+    }
+
+    if (method === "GET" && path === "/demo/vault/assets") {
+      return [200, { notice: integrityNotice, assets: vault.listForOwner(actor()) }];
+    }
+
+    if (method === "GET" && path === "/demo/vault/export") {
+      const archive = vault.exportForOwner(actor());
+      const day = archive.exportedAt.slice(0, 10);
+      return [200, Buffer.from(JSON.stringify(archive, null, 2)), {
+        "content-type": "application/json; charset=utf-8",
+        "content-disposition": `attachment; filename*=UTF-8''${attachmentName(`rebook-vault-${day}.json`)}`,
+      }];
     }
 
     const assetPath = /^\/demo\/vault\/assets\/([^/]+)(\/download)?$/.exec(path);
@@ -103,8 +168,7 @@ export function createDemoServer() {
       const asset = vault.findForOwner(actor(), assetPath[1]);
       if (!asset) return [404, { code: "NOT_FOUND" }];
       if (!assetPath[2]) return [200, asset.metadata];
-      const name = encodeURIComponent(asset.metadata.filename).replace(/[!'()*]/g,
-        (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase());
+      const name = attachmentName(asset.metadata.filename);
       return [200, asset.content, {
         "content-type": "application/octet-stream",
         "content-disposition": `attachment; filename*=UTF-8''${name}`,
@@ -242,6 +306,6 @@ export function createDemoServer() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   createDemoServer().listen(3000, "127.0.0.1", () => {
-    console.log("Rebook demo API listening on http://127.0.0.1:3000");
+    console.log("Rebook demo listening on http://127.0.0.1:3000 (open it in a browser)");
   });
 }

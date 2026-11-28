@@ -3,12 +3,21 @@
 > Draft. The stack is not yet chosen; record the decision here as part of D1.
 
 ## Stack
-_TBD in D1 (web framework, API framework, database, test runner)._
+_Full stack decision still belongs to D1 (#1). What the demo uses today:_
+
+- **API:** Node.js (22+) with TypeScript domains run via `--experimental-transform-types`; a plain `node:http` demo server in `api/routes/demo-server.mjs`. In-memory storage, reset on restart.
+- **Web:** plain HTML, CSS and ES modules in `web/`, served by the demo server. No build step or framework.
+  - `/` → `web/routes/index.html` (demo profile picker), `/vault` → `web/routes/vault.html`.
+  - Other files are served from `/web/…`, limited to `.html`, `.js` and `.css` inside `web/`.
+  - `web/lib/api.js` is the shared API client; the session token is kept in `sessionStorage`.
+  - Pages are served with a strict `Content-Security-Policy` (`default-src 'self'`), so no inline scripts or third-party assets.
+  - New screens: add a page under `web/routes/`, register its path in `pages` in the demo server, and put its logic in `web/features/<area>/`.
+- **Tests:** Vitest (`npm test`) and Node's test runner for demo checks (`npm run test:demo`).
 
 ## Module layout
 ```
-web/       routes, features/{academy,creator-hub,marketplace,studio-ai,business}, components, lib
-api/       routes, domains/{accounts,academy,creators,marketplace,campaigns,payments,studio}, adapters, workers
+web/       routes, features/{accounts,vault,academy,creator-hub,marketplace,studio-ai,business}, components, lib
+api/       routes, domains/{accounts,academy,creators,marketplace,campaigns,payments,studio,vault}, adapters, workers
 db/        migrations, seeds
 tests/     unit, integration, e2e
 ```

@@ -7,7 +7,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "demo": "node --experimental-transform-types api/routes/demo-server.mjs",
-    "test:demo": "node --experimental-transform-types --test tests/unit/accounts/demo-accounts.check.mjs tests/unit/marketplace/mentored-booking.check.mjs tests/unit/campaigns/redemption.check.mjs tests/unit/payments/settlement.check.mjs tests/e2e/demo-api.check.mjs"
+    "test:demo": "node --experimental-transform-types --test tests/unit/accounts/demo-accounts.check.mjs tests/unit/marketplace/mentored-booking.check.mjs tests/unit/campaigns/redemption.check.mjs tests/unit/payments/settlement.check.mjs tests/unit/vault/vault.check.mjs tests/e2e/demo-api.check.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
