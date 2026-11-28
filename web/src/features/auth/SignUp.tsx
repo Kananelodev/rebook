@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, errorMessage } from "../../lib/api.ts";
-import { useAuth } from "../../lib/auth.tsx";
+import { safeNext, useAuth } from "../../lib/auth.tsx";
 import type { Me } from "../../lib/types.ts";
 import { Button, Field, Notice } from "../../components/ui.tsx";
-import { safeNext } from "./SignIn.tsx";
+import { GoogleButton } from "./GoogleButton.tsx";
 
 type AccountType = "creator" | "business" | "client";
 
@@ -14,8 +14,8 @@ const types: { value: AccountType; title: string; body: string }[] = [
   { value: "client", title: "Individual", body: "Book a creator for yourself or an event." },
 ];
 
-export function SignUp() {
-  const { me, setMe } = useAuth();
+export function SignUp({ googleCredential = "" }: { googleCredential?: string }) {
+  const { me, setMe, config } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const initial = params.get("type");
@@ -35,10 +35,17 @@ export function SignUp() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    await createAccount(googleCredential);
+  }
+
+  async function createAccount(credential: string) {
     setBusy(true);
     setError("");
     try {
-      setMe(await api<Me>("/auth/signup", { method: "POST", json: { ...form, accountType } }));
+      const session = credential
+        ? await api<Me>("/auth/google", { method: "POST", json: { credential, accountType, businessName: form.businessName } })
+        : await api<Me>("/auth/signup", { method: "POST", json: { ...form, accountType } });
+      setMe(session);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -66,22 +73,25 @@ export function SignUp() {
         </fieldset>
         <div className="card stack">
           {error && <Notice tone="error">{error}</Notice>}
-          <Field label="Your name">
+          {!googleCredential && <Field label="Your name">
             <input className="input" autoComplete="name" value={form.displayName} onChange={set("displayName")} maxLength={80} required />
-          </Field>
+          </Field>}
           {accountType === "business" && (
             <Field label="Business name">
               <input className="input" autoComplete="organization" value={form.businessName} onChange={set("businessName")} maxLength={120} required />
             </Field>
           )}
+          {!googleCredential && <>
           <Field label="Email">
             <input className="input" type="email" autoComplete="email" value={form.email} onChange={set("email")} required />
           </Field>
           <Field label="Password" hint="At least 8 characters.">
             <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} minLength={8} required />
           </Field>
+          {config.googleClientId && !busy && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} />}
+          </>}
           <Button type="submit" variant="primary" loading={busy} block>Create account</Button>
-          <p className="small muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/signin">Sign in</Link></p>
+          {!googleCredential && <p className="small muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/signin">Sign in</Link></p>}
         </div>
       </form>
     </div>

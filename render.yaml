@@ -13,6 +13,8 @@ services:
       mountPath: /data
       sizeGB: 1
     envVars:
+      - key: GOOGLE_CLIENT_ID
+        value: 462500710222-2uuelsii2s8fsa308q72vgk4o10n0r0u.apps.googleusercontent.com
       - key: GEMINI_API_KEY
         sync: false          # paste your key in the Render dashboard; never commit it
       - key: GEMINI_MODEL

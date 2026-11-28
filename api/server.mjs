@@ -30,8 +30,9 @@ const staticTypes = {
 };
 
 const pageHeaders = {
-  "content-security-policy": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; " +
+  "content-security-policy": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; " +
     "font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
 };
@@ -74,7 +75,7 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
-  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled }]);
+  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled, ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}) }]);
   authRoutes(router, services);
   vaultRoutes(router, services);
   hubRoutes(router, services);

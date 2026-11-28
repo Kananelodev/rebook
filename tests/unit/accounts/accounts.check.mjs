@@ -77,3 +77,20 @@ test("a cashier is limited to their own business", () => {
   assert.throws(() => requireBusinessRole(cashier, "car-wash", "manager"), forbidden);
   assert.throws(() => requireBusinessRole(cashier, "other-business", "cashier"), forbidden);
 });
+
+test("Google onboarding uses the existing session and keeps the account linked to the same subject", () => {
+  const accounts = createAccounts(openDb(":memory:"));
+  const identity = { subject: "google-subject-1", email: "google-owner@example.com", name: "Google Owner" };
+  assert.equal(accounts.signInWithGoogle(identity), undefined);
+  const created = accounts.signInWithGoogle(identity, "business", "Dlamini Car Wash");
+  assert.equal(created.actor.memberships[0].businessName, "Dlamini Car Wash");
+  assert.equal(accounts.authenticate(created.token).userId, created.actor.userId);
+  assert.equal(accounts.signInWithGoogle({ ...identity, email: "new@example.com" }).actor.userId, created.actor.userId);
+  assert.throws(() => accounts.signInWithGoogle({ ...identity, subject: "other-subject" }, "creator"), { code: "CONFLICT" });
+
+  accounts.signUp({ email: "password@example.com", password: "password1", displayName: "Existing", accountType: "client" });
+  assert.throws(() => accounts.signInWithGoogle({
+    ...identity, subject: "third-subject", email: "password@example.com",
+  }), { code: "CONFLICT" });
+  assert.equal(accounts.signIn("password@example.com", "password1").actor.displayName, "Existing");
+});

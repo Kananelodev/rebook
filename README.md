@@ -76,3 +76,14 @@ You can also run the container anywhere: `docker build -t rebook . && docker run
 | `api/adapters/` | SQLite (`node:sqlite`), file storage and Gemini |
 | `db/migrations`, `db/seeds` | Schema and fictional seed data |
 | `tests/` | `unit`, `integration` (HTTP) and `e2e` (browser) |
+
+### Sign in with Google
+
+Create a Google OAuth Web application and register the frontend origin in
+**Authorised JavaScript origins**. For the deployed app, use
+`https://rebook-nine-phi.vercel.app`. For local development, add the exact origin
+you open in the browser. The popup flow does not use a registered redirect URI.
+
+Set `GOOGLE_CLIENT_ID` in Render's API environment or in your local `.env`.
+Rebook verifies the Google credential on the API and creates its own session.
+Existing email/password accounts continue signing in with their password.
