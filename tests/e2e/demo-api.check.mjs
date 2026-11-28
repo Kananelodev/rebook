@@ -65,3 +65,53 @@ test("the mentored car-wash booking leads to one counted purchase", async (t) =>
     mentorShareCents: 9000, platformFeeCents: 10000,
   });
 });
+
+test("the Creator Vault preserves original bytes and only serves them to the owner", async (t) => {
+  const server = createDemoServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/demo`;
+
+  async function signIn(userId) {
+    const response = await fetch(base + "/sessions", {
+      method: "POST", body: JSON.stringify({ userId }),
+    });
+    assert.equal(response.status, 201);
+    return `Bearer ${(await response.json()).token}`;
+  }
+
+  const [owner, otherCreator, cashier] = await Promise.all(
+    ["demo-thando", "demo-naledi", "demo-cashier"].map(signIn),
+  );
+  const raw = Buffer.from("abc");
+  const collection = base + "/vault/assets";
+  function upload(authorization, body = raw) {
+    return fetch(collection + "?filename=original.txt", {
+      method: "POST", headers: { authorization, "content-type": "application/octet-stream" }, body,
+    });
+  }
+
+  assert.equal((await upload("")).status, 401);
+  assert.equal((await upload(cashier)).status, 403);
+  assert.equal((await upload(owner, Buffer.alloc(0))).status, 422);
+  assert.equal((await upload(owner, Buffer.alloc(5 * 1024 * 1024 + 1))).status, 413);
+  const created = await upload(owner);
+  assert.equal(created.status, 201);
+  const metadata = await created.json();
+  assert.equal(metadata.filename, "original.txt");
+  assert.equal(metadata.sizeBytes, 3);
+  assert.equal(metadata.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+  const asset = collection + "/" + metadata.id;
+  for (const url of [asset, asset + "/download"]) {
+    assert.equal((await fetch(url, { headers: { authorization: otherCreator } })).status, 404);
+  }
+  const details = await fetch(asset, { headers: { authorization: owner } });
+  assert.deepEqual(await details.json(), metadata);
+  const download = await fetch(asset + "/download", { headers: { authorization: owner } });
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get("content-disposition"), /^attachment/);
+  assert.equal(download.headers.get("cache-control"), "no-store");
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()), raw);
+});

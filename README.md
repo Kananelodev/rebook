@@ -41,3 +41,18 @@ The result includes the redemption ID, sale amount and bonus fields for D8.
 The demo uses the production lane with zero bonus, and shows the brief's
 unsponsored mentor share as part of simulated settlement. It requires no live
 payment provider. There is no browser UI in this branch.
+
+### Creator Vault demo
+
+Sign in as a creator and use these endpoints with the session's bearer token.
+
+| Action | Request |
+|---|---|
+| Upload original | `POST /demo/vault/assets?filename=original.png` with `Content-Type: application/octet-stream` and the raw file bytes |
+| Retrieve metadata | `GET /demo/vault/assets/:id` |
+| Download original | `GET /demo/vault/assets/:id/download` |
+
+The upload response includes the asset ID, filename, size, upload time and
+server-computed SHA-256 hash. Assets are private to their uploader. The
+in-memory demo accepts up to 5 MiB per file and resets on server restart.
+The hash verifies file integrity. It does not establish copyright ownership.

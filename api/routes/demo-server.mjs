@@ -2,13 +2,15 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import {
-  AccountError, createDemoAccounts, requireBusinessRole,
+  AccountError, createDemoAccounts, requireBusinessRole, requireRole,
 } from "../domains/accounts/demo-accounts.ts";
 import {
   BookingError, requestBooking, acceptBooking, approveShootPlan,
   approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
 } from "../domains/marketplace/booking.ts";
 import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
+
+import { createDemoVault, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
 
 const businessId = "demo-dlamini-car-wash";
 const brief = { id: "car-wash-brief", businessId, status: "approved" };
@@ -27,20 +29,25 @@ const bookingActions = new Map([
 ]);
 const errorStatus = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, INVALID_TRANSITION: 409, TERMS_LOCKED: 409,
-  CONFLICT: 409, EXPIRED: 410, INACTIVE: 409, INVALID_TOKEN: 422, VALIDATION: 422,
+  TOO_LARGE: 413, VAULT_FULL: 507, CONFLICT: 409, EXPIRED: 410, INACTIVE: 409, INVALID_TOKEN: 422, VALIDATION: 422,
 };
 
-async function readFields(request, required) {
+async function readBody(request, limit, tooLarge) {
   const chunks = [];
   let bytes = 0;
   for await (const chunk of request) {
     bytes += chunk.length;
-    if (bytes > 4096) throw new BookingError("VALIDATION", "Request body is too large.");
-    chunks.push(chunk);
+    if (bytes <= limit) chunks.push(chunk);
   }
+  if (bytes > limit) throw tooLarge;
+  return Buffer.concat(chunks);
+}
+
+async function readFields(request, required) {
+  const raw = await readBody(request, 4096, new BookingError("VALIDATION", "Request body is too large."));
   let body;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString());
+    body = JSON.parse(raw.toString());
   } catch {
     throw new BookingError("VALIDATION", "Send a JSON request body.");
   }
@@ -58,13 +65,15 @@ async function readFields(request, required) {
 
 export function createDemoServer() {
   const accounts = createDemoAccounts("demo");
+  const vault = createDemoVault();
   const redemptions = new DemoRedemptions();
   const bookings = new Map();
   const campaigns = new Map();
   const purchases = new Map();
 
   async function route(request) {
-    const path = new URL(request.url, "http://localhost").pathname;
+    const url = new URL(request.url, "http://localhost");
+    const path = url.pathname;
     const method = request.method;
     const authorization = request.headers.authorization;
     const actor = () => accounts.authenticate(authorization);
@@ -75,6 +84,31 @@ export function createDemoServer() {
     if (method === "DELETE" && path === "/demo/sessions") {
       accounts.signOut(authorization);
       return [204];
+    }
+
+    if (method === "POST" && path === "/demo/vault/assets") {
+      const signedIn = actor();
+      requireRole(signedIn, "creator");
+      if (request.headers["content-type"] !== "application/octet-stream") {
+        throw new VaultError("VALIDATION", "Send the original bytes as application/octet-stream.");
+      }
+      const content = await readBody(request, maxAssetBytes,
+        new VaultError("TOO_LARGE", "Files must be 5 MiB or smaller."));
+      return [201, vault.save(signedIn, url.searchParams.get("filename") ?? "", content)];
+    }
+
+    const assetPath = /^\/demo\/vault\/assets\/([^/]+)(\/download)?$/.exec(path);
+    if (method === "GET" && assetPath) {
+      const asset = vault.findForOwner(actor(), assetPath[1]);
+      if (!asset) return [404, { code: "NOT_FOUND" }];
+      if (!assetPath[2]) return [200, asset.metadata];
+      const name = encodeURIComponent(asset.metadata.filename).replace(/[!'()*]/g,
+        (character) => "%" + character.charCodeAt(0).toString(16).toUpperCase());
+      return [200, asset.content, {
+        "content-type": "application/octet-stream",
+        "content-disposition": `attachment; filename*=UTF-8''${name}`,
+        "x-content-type-options": "nosniff",
+      }];
     }
 
     if (method === "POST" && path === "/demo/bookings") {
@@ -164,11 +198,11 @@ export function createDemoServer() {
 
   return createServer(async (request, response) => {
     try {
-      const [status, body] = await route(request);
-      response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
-      response.end(status === 204 ? undefined : JSON.stringify(body));
+      const [status, body, headers] = await route(request);
+      response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
+      response.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
     } catch (error) {
-      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError;
+      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError || error instanceof VaultError;
       if (!known) console.error(error);
       response.writeHead(known ? errorStatus[error.code] : 500, {
         "content-type": "application/json", "cache-control": "no-store",
