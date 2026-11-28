@@ -37,7 +37,7 @@ function DemoGallery({ userId }: { userId: string }) {
   return (
     <section className="card stack">
       <h2 style={{ margin: 0 }}>{gallery.title}</h2>
-      <div className="portfolio">
+      <div className="portfolio demo-gallery">
         {gallery.photos.map(([path, caption]) => (
           <figure key={path}>
             <img src={`/assets/demo/${path}.jpg`} alt="" width={508} height={764} loading="lazy" />
