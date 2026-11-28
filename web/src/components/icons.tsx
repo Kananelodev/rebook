@@ -43,6 +43,8 @@ export const ShareIcon = make(["M8.6 13.5l6.8 4", "M15.4 6.5l-6.8 4"], () => (
 export const MapPinIcon = make(["M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"], () => <circle cx="12" cy="9" r="2.5" />);
 export const StarIcon = make(["M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"]);
 export const ClipboardIcon = make(["M9 4h6v3H9z", "M9 5H5v16h14V5h-4", "M8 12h8", "M8 16h5"]);
+export const GradCapIcon = make(["M2 9l10-5 10 5-10 5z", "M6 11v5c3 2.5 9 2.5 12 0v-5", "M22 9v6"]);
+export const BookIcon = make(["M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z", "M20 4h-5a3 3 0 0 0-2 1"], () => <path d="M20 4v14h-6" />);
 export const FilterIcon = make(["M4 6h16", "M7 12h10", "M10 18h4"]);
 export const ClockIcon = make(["M12 7v5l3 2"], () => <circle cx="12" cy="12" r="9" />);
 export const FingerprintIcon = make([

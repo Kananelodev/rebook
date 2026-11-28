@@ -82,6 +82,7 @@ export interface PublicHub {
   category?: string;
   province?: string;
   reviews?: ReviewSummary;
+  badges?: Badge[];
   idVerified?: boolean;
   sample?: boolean;
   items: { id: string; title: string; caption: string; mediaUrl: string }[];
@@ -102,6 +103,7 @@ export interface CreatorCard {
   completedJobs?: number;
   rating?: number | null;
   reviewCount?: number;
+  academyBadges?: number;
 }
 
 export interface Review {
@@ -162,6 +164,62 @@ export interface JobView {
   invitedHandles?: string[];
   invited?: boolean;
 }
+
+export type CourseStatus = "draft" | "in_review" | "published" | "rejected";
+
+export interface Course {
+  id: string;
+  instructorId: string;
+  instructorName?: string;
+  instructorHandle: string | null;
+  title: string;
+  category: string;
+  level: "beginner" | "intermediate";
+  summary: string;
+  task: { title: string; brief: string; rubric: string[] };
+  status: CourseStatus;
+  reviewNote?: string;
+  sample: boolean;
+  lessonCount?: number;
+  learnerCount?: number;
+  graduateCount?: number;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
+export interface Lesson { id: string; position: number; title: string; body: string; mediaUrl: string }
+
+export interface Submission {
+  id: string;
+  courseId: string;
+  learnerId: string;
+  learnerName?: string;
+  vaultAssetId: string;
+  note: string;
+  status: "submitted" | "passed" | "needs_work";
+  feedback: string;
+  reviewedAt?: string;
+  updatedAt: string;
+}
+
+export interface CourseProgress { completedLessonIds: string[]; completed: number; total: number; submission: Submission | null }
+
+export interface CourseView {
+  course: Course;
+  lessons: Lesson[];
+  enrolled: boolean;
+  isInstructor: boolean;
+  progress: CourseProgress | null;
+  canSubmit: boolean;
+}
+
+export interface Badge { courseId: string; title: string; instructorName: string; earnedAt: string }
+
+export interface AcademyMe { courses: (Course & { progress: CourseProgress })[]; badges: Badge[]; canTeach: boolean }
+
+export interface Teaching { canTeach: boolean; courses: (Course & { awaitingFeedback: number })[] }
+
+export interface TeachView { course: Course; lessons: Lesson[]; submissions: Submission[] }
 
 export interface Match extends CreatorCard {
   score: number;

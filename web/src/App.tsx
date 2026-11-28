@@ -25,6 +25,10 @@ import { JobsPage } from "./features/jobs/JobsPage.tsx";
 import { NewJobPage } from "./features/jobs/NewJobPage.tsx";
 import { JobDetail } from "./features/jobs/JobDetail.tsx";
 import { MatchPage } from "./features/matching/MatchPage.tsx";
+import { CatalogPage, CoursePage } from "./features/academy/CatalogPage.tsx";
+import { AcademyHome, LearnPage } from "./features/academy/LearnPage.tsx";
+import { CourseEditor, TeachPage } from "./features/academy/TeachPage.tsx";
+import { CourseReviewPage } from "./features/academy/CourseReviewPage.tsx";
 import { PaymentsPage } from "./features/earnings/PaymentsPage.tsx";
 
 function ScrollToTop() {
@@ -48,6 +52,8 @@ export function App() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="creators" element={<Directory />} />
+              <Route path="academy" element={<CatalogPage />} />
+              <Route path="academy/:id" element={<CoursePage />} />
               <Route path="c/:handle" element={<PublicHubPage />} />
               <Route path="c/:handle/book/:serviceId" element={<RequireAuth><BookService /></RequireAuth>} />
             </Route>
@@ -60,6 +66,12 @@ export function App() {
               <Route path="studio" element={<StudioPage />} />
               <Route path="studio/:id" element={<DraftPage />} />
               <Route path="match" element={<MatchPage />} />
+              <Route path="academy" element={<AcademyHome />} />
+              <Route path="academy/:id" element={<LearnPage />} />
+              <Route path="teach" element={<TeachPage />} />
+              <Route path="teach/new" element={<CourseEditor />} />
+              <Route path="teach/:id" element={<CourseEditor />} />
+              <Route path="admin/courses" element={<CourseReviewPage />} />
               <Route path="jobs" element={<JobsPage />} />
               <Route path="jobs/new" element={<NewJobPage />} />
               <Route path="jobs/:id" element={<JobDetail />} />

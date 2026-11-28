@@ -309,7 +309,7 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   const { client } = await startApp(t);
   const visitor = client();
   const profiles = await visitor.get("/api/auth/demo-profiles");
-  assert.equal(profiles.length, 7);
+  assert.equal(profiles.length, 8); // includes Sizwe, the demo Academy learner
   assert.equal(profiles.find((p) => p.userId === "demo-thando").avatarUrl, "/assets/avatars/thando-mokoena.jpg");
   assert.equal(profiles.find((p) => p.userId === "demo-other-cashier").avatarUrl, "/assets/avatars/kasi-corner-cashier.jpg");
   const thando = client();
@@ -610,4 +610,90 @@ test("AI matching uses Gemini's order and reasons when it answers", async (t) =>
   assert.equal(found.source, "ai");
   assert.equal(found.matches[0].reason, "Produces podcasts and jingles; 5-star review for clean audio.");
   assert.equal(found.job.title, "Car wash radio jingle");
+});
+
+test("Academy: a learner enrols, submits the practical task to their Vault, passes, and the badge shows on their Hub", async (t) => {
+  const { client } = await startApp(t);
+  const visitor = client();
+  const catalogue = await visitor.get("/api/academy/courses");
+  assert.deepEqual(catalogue.map((course) => course.title).sort(), ["Podcast audio basics", "Product photos with your phone"]);
+  const audio = catalogue.find((course) => course.category === "audio");
+  assert.equal(audio.instructorName, "Naledi Khumalo");
+  const outline = await visitor.get(`/api/academy/courses/${audio.id}`);
+  assert.equal(outline.lessons.length, 4);
+  assert.equal(outline.lessons[0].body, ""); // lesson text is for enrolled learners
+  await visitor.post(`/api/academy/courses/${audio.id}/enrol`, {}, 401);
+
+  const learner = client();
+  const me = await learner.post("/api/auth/signup", { email: "learn@example.com", password: "a-good-password", displayName: "Zanele Learner", accountType: "learner" }, 201);
+  assert.deepEqual(me.roles, ["learner", "creator"]);
+  const enrolled = await learner.post(`/api/academy/courses/${audio.id}/enrol`);
+  assert.match(enrolled.lessons[0].body, /Echo ruins more podcasts/);
+  const path = `/api/academy/courses/${audio.id}`;
+  await learner.upload(`${path}/submission?filename=intro.mp3`, Buffer.from("audio"), 409); // lessons first
+  for (const lesson of enrolled.lessons) await learner.post(`${path}/lessons/${lesson.id}/complete`);
+  const submission = await learner.upload(`${path}/submission?filename=intro.mp3&note=First%20try`, Buffer.from("first take"), 201);
+  assert.equal((await learner.get("/api/vault/assets")).assets[0].project, "Academy: Podcast audio basics");
+
+  // Naledi (the instructor) gives feedback; only she can see the file.
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+  const thando = client();
+  await thando.demo("demo-thando");
+  await thando.call(`/api/academy/submissions/${submission.id}/file`, { status: 404 });
+  const teaching = await naledi.get(`/api/teach/courses/${audio.id}`);
+  assert.equal(teaching.submissions[0].learnerName, "Zanele Learner");
+  assert.equal((await naledi.call(`/api/academy/submissions/${submission.id}/file`, { status: 200 })).data.toString(), "first take");
+  await naledi.post(`/api/teach/submissions/${submission.id}/review`, { decision: "needs_work" }, 422);
+  await naledi.post(`/api/teach/submissions/${submission.id}/review`, { decision: "needs_work", feedback: "Too much echo. Try the duvet trick." });
+  await learner.upload(`${path}/submission?filename=intro-v2.mp3`, Buffer.from("second take"), 201);
+  await naledi.post(`/api/teach/submissions/${submission.id}/review`, { decision: "passed", feedback: "Clear and warm. Well done." });
+
+  const dashboard = await learner.get("/api/academy/me");
+  assert.equal(dashboard.courses[0].progress.submission.status, "passed");
+  assert.deepEqual(dashboard.badges.map((badge) => badge.title), ["Podcast audio basics"]);
+
+  // The badge shows on the learner's public Hub and in the Academy graduates filter.
+  await learner.put("/api/hub/profile", { handle: "zanele-learns", displayName: "Zanele Learner", discipline: "Podcast editor", bio: "Learning audio.", links: [] });
+  await learner.post("/api/hub/publish", { published: true });
+  const hub = await visitor.get("/api/public/creators/zanele-learns");
+  assert.equal(hub.badges[0].instructorName, "Naledi Khumalo");
+  assert.deepEqual((await visitor.get("/api/public/creators?academy=1")).map((card) => card.handle), ["zanele-learns"]);
+
+  // The seeded learner's task is waiting for Thando.
+  const thandoCourses = await thando.get("/api/teach/courses");
+  assert.equal(thandoCourses.canTeach, true);
+  assert.equal(thandoCourses.courses[0].awaitingFeedback, 1);
+});
+
+test("Academy: teaching needs a track record, and every course is reviewed by an admin first", async (t) => {
+  const { client } = await startApp(t);
+  const course = {
+    title: "Vertical video for small shops", category: "videography", summary: "Shoot and cut a 30-second vertical promo.",
+    taskTitle: "Make a 30-second promo", taskBrief: "Film a local shop and cut a 30-second vertical video.", rubric: ["Steady shots", "Clear captions"],
+    lessons: [{ title: "Plan five shots", body: "Wide, medium, detail, people, logo." }],
+  };
+  const newcomer = client();
+  await newcomer.post("/api/auth/signup", { email: "new-teacher@example.com", password: "a-good-password", displayName: "New", accountType: "creator" }, 201);
+  assert.equal((await newcomer.get("/api/teach/courses")).canTeach, false);
+  await newcomer.post("/api/teach/courses", course, 403);
+
+  const thando = client();
+  await thando.demo("demo-thando");
+  const draft = await thando.post("/api/teach/courses", course, 201);
+  await thando.post(`/api/teach/courses/${draft.id}/submit`, { rightsDeclared: false }, 422);
+  await thando.post(`/api/teach/courses/${draft.id}/submit`, { rightsDeclared: true });
+  await client().get(`/api/academy/courses/${draft.id}`, 404); // not public yet
+
+  await thando.get("/api/admin/courses", 403);
+  await thando.post(`/api/admin/courses/${draft.id}/decision`, { decision: "approved" }, 403);
+  const admin = client();
+  await admin.demo("demo-admin");
+  const queue = await admin.get("/api/admin/courses");
+  assert.deepEqual(queue.map((entry) => entry.title), ["Vertical video for small shops"]);
+  assert.equal((await admin.get(`/api/admin/courses/${draft.id}`)).lessons[0].body, "Wide, medium, detail, people, logo.");
+  await admin.post(`/api/admin/courses/${draft.id}/decision`, { decision: "approved" });
+  assert.equal((await client().get(`/api/academy/courses/${draft.id}`)).course.status, "published");
+
+  await admin.post("/api/admin/instructors", { handle: "nobody" }, 404);
 });

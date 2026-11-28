@@ -44,6 +44,7 @@ interface Card {
   completedJobs: number;
   rating: number | null;
   reviewCount: number;
+  academyBadges?: number;
 }
 
 interface Profile {
@@ -105,6 +106,8 @@ export function score(card: Card, need: Need): number {
   if (need.province && card.province === need.province) points += 15;
   if (card.rating !== null && card.reviewCount > 0) points += Math.round((card.rating / 5) * 15) + Math.min(card.reviewCount, 5);
   points += Math.min(card.completedJobs, 5) * 2;
+  // Academy graduates have shown their skills on a practical task reviewed by a working creator.
+  points += Math.min(card.academyBadges ?? 0, 2) * 3;
   if (need.budgetCents && card.fromPriceCents !== null) {
     if (card.fromPriceCents <= need.budgetCents) points += 20;
     else if (card.fromPriceCents <= need.budgetCents * 1.3) points += 8;
@@ -122,6 +125,7 @@ export function templateReason(card: Card, need: Need): string {
   if (card.province) parts.push(need.province === card.province ? `based in ${card.province}` : card.province);
   if (card.rating !== null && card.reviewCount) parts.push(`${card.rating.toFixed(1)}★ from ${card.reviewCount} review${card.reviewCount === 1 ? "" : "s"}`);
   if (card.completedJobs) parts.push(`${card.completedJobs} job${card.completedJobs === 1 ? "" : "s"} done on Rebook`);
+  if (card.academyBadges) parts.push(`passed ${card.academyBadges} Academy course${card.academyBadges === 1 ? "" : "s"}`);
   if (card.fromPriceCents !== null) {
     const within = need.budgetCents && card.fromPriceCents <= need.budgetCents ? ", within your budget" : "";
     parts.push(`services from ${rand(card.fromPriceCents)}${within}`);
@@ -171,7 +175,7 @@ function prompt(need: Need, candidates: { card: Card; profile?: Profile }[], dra
     does: card.discipline,
     categories: card.categories.map(labelOf),
     location: [card.location, card.province].filter(Boolean).join(", "),
-    rating: card.rating, reviews: card.reviewCount, jobsDone: card.completedJobs,
+    rating: card.rating, reviews: card.reviewCount, jobsDone: card.completedJobs, academyCoursesPassed: card.academyBadges ?? 0,
     servicesFrom: card.fromPriceCents === null ? null : rand(card.fromPriceCents),
     bio: profile?.bio.slice(0, 300),
     services: profile?.services.slice(0, 4).map((service) => `${service.title} (${rand(service.priceCents)}): ${service.deliverables}`.slice(0, 160)),

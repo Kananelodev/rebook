@@ -149,15 +149,17 @@ export function createAccounts(db: Db, { demoMode = false } = {}) {
     const email = cleanEmail(input.email);
     const displayName = cleanText(input.displayName, "name", 80);
     const accountType = input.accountType;
-    if (accountType !== "creator" && accountType !== "business" && accountType !== "client") {
-      throw new AccountError("VALIDATION", "Choose creator, business or client.");
+    if (accountType !== "creator" && accountType !== "business" && accountType !== "client" && accountType !== "learner") {
+      throw new AccountError("VALIDATION", "Choose creator, learner, business or client.");
     }
     const businessName = accountType === "business" ? cleanText(input.businessName, "business name", 120) : "";
     if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
       throw new AccountError("CONFLICT", "An account with that email already exists. Sign in instead.");
     }
     const userId = randomUUID();
+    // Learners are aspiring creators: they get a Vault and a Hub so Academy work and badges are theirs.
     const roles: Role[] = accountType === "creator" ? ["creator"]
+      : accountType === "learner" ? ["learner", "creator"]
       : accountType === "business" ? ["manager"] : ["client"];
     const createdAt = new Date(now).toISOString();
     transaction(db, () => {

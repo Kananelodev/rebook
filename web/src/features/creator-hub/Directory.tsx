@@ -5,7 +5,7 @@ import { categories, categoryLabel, provinces } from "../../lib/catalog.ts";
 import { Avatar } from "../../components/Avatar.tsx";
 import type { CreatorCard } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
-import { MapPinIcon, SearchIcon } from "../../components/icons.tsx";
+import { GradCapIcon, MapPinIcon, SearchIcon } from "../../components/icons.tsx";
 import { EmptyState, ErrorState, Rating, Spinner, VerifiedBadge } from "../../components/ui.tsx";
 
 const priceCaps = [["", "Any price"], ["50000", "Up to R500"], ["100000", "Up to R1 000"], ["250000", "Up to R2 500"], ["500000", "Up to R5 000"]];
@@ -28,7 +28,7 @@ export function Directory() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
   const category = params.get("category") ?? "";
-  const filtered = ["category", "province", "verified", "maxPriceCents"].some((key) => params.get(key));
+  const filtered = ["category", "province", "verified", "maxPriceCents", "academy"].some((key) => params.get(key));
   const { data, error, loading, reload } = useApi<CreatorCard[]>(`/public/creators?${params}`);
 
   return (
@@ -70,6 +70,8 @@ export function Directory() {
           </label>
           <label className="check"><input type="checkbox" checked={params.get("verified") === "1"} onChange={(e) => set("verified", e.target.checked ? "1" : "")} />
             <span>ID verified only</span></label>
+          <label className="check"><input type="checkbox" checked={params.get("academy") === "1"} onChange={(e) => set("academy", e.target.checked ? "1" : "")} />
+            <span>Academy graduates</span></label>
         </div>
       </div>
       {error && <ErrorState error={error} retry={reload} />}
@@ -101,6 +103,7 @@ export function Directory() {
                 <span className="row small" style={{ gap: 10, marginTop: 6 }}>
                   <Rating value={creator.rating} count={creator.reviewCount} />
                   {Boolean(creator.completedJobs) && <span className="muted">{creator.completedJobs} job{creator.completedJobs === 1 ? "" : "s"} done</span>}
+                  {Boolean(creator.academyBadges) && <span className="row muted" style={{ gap: 4 }}><GradCapIcon width={14} />Academy ×{creator.academyBadges}</span>}
                 </span>
                 <span className="row-between small">
                   {creator.location || creator.province

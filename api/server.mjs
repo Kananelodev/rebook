@@ -17,6 +17,7 @@ import { createBookingStore } from "./domains/marketplace/store.ts";
 import { createJobs } from "./domains/marketplace/jobs.ts";
 import { createReviews } from "./domains/marketplace/reviews.ts";
 import { createMatching } from "./domains/marketplace/matching.ts";
+import { createAcademy } from "./domains/academy/academy.ts";
 import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
 import { createRouter, errorStatus, HttpError, parseCookies } from "./http.mjs";
 import { authRoutes, sessionCookieName } from "./routes/auth.mjs";
@@ -27,8 +28,9 @@ import { studioRoutes } from "./routes/studio.mjs";
 import { bookingRoutes } from "./routes/bookings.mjs";
 import { trustRoutes } from "./routes/trust.mjs";
 import { jobRoutes } from "./routes/jobs.mjs";
+import { academyRoutes } from "./routes/academy.mjs";
 
-const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "JobError", "ReviewError", "MatchError", "HttpError"]);
+const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "JobError", "ReviewError", "MatchError", "AcademyError", "HttpError"]);
 
 const staticTypes = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -81,9 +83,10 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const jobs = createJobs(db, bookings, trust);
   const reviews = createReviews(db);
   const matching = createMatching(hub, ai, (message) => log.warn(message));
+  const academy = createAcademy(db, vault, trust);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews, matching };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews, matching, academy };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
@@ -96,6 +99,7 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   bookingRoutes(router, services);
   trustRoutes(router, services);
   jobRoutes(router, services);
+  academyRoutes(router, services);
 
   async function handle(request) {
     const url = new URL(request.url, "http://localhost");
