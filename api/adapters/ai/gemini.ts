@@ -64,6 +64,8 @@ export function createGeminiClient(options: GeminiOptions, log: (message: string
                 // Standard JSON Schema (lowercase types); validated again by the caller.
                 responseJsonSchema: schema,
                 temperature: 0.7,
+                // Structured drafting doesn't need long reasoning; minimal thinking keeps replies to a few seconds.
+                thinkingConfig: { thinkingLevel: "MINIMAL" },
                 abortSignal: controller.signal,
               },
             }),

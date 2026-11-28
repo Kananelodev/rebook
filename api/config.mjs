@@ -29,8 +29,8 @@ export function loadConfig(overrides = {}) {
     ai: {
       disabled: flag("AI_DISABLED"),
       apiKey: process.env.GEMINI_API_KEY || "",
-      model: process.env.GEMINI_MODEL || "gemini-3.8-flash",
-      fallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.5-flash-lite")
+      model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      fallbackModels: (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.1-flash-lite,gemini-3.8-flash")
         .split(",").map((name) => name.trim()).filter(Boolean),
       timeoutMs: Number(process.env.AI_TIMEOUT_MS || 20000),
     },
