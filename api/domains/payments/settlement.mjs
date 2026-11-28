@@ -1,0 +1,68 @@
+export function simulatedSettlement(booking) {
+  if (booking.status !== "approved") return undefined;
+  const { feeCents, currency } = booking.terms;
+  const creatorFeeCents = Math.round(feeCents / 10);
+  const creatorPoolCents = feeCents - creatorFeeCents;
+  const mentorShareCents = booking.mentorship ? Math.round(creatorPoolCents / 5) : 0;
+  return {
+    status: "simulated",
+    currency,
+    agreedFeeCents: feeCents,
+    creatorFeeCents,
+    creatorPoolCents,
+    creatorNetCents: creatorPoolCents - mentorShareCents,
+    mentorShareCents,
+    businessChargeCents: feeCents + creatorFeeCents,
+    platformFeeCents: creatorFeeCents * 2,
+  };
+}
+
+const amounts = ["agreedFeeCents", "creatorFeeCents", "mentorShareCents", "creatorNetCents"];
+
+export function creatorEarnings(bookings, creatorId) {
+  const jobs = [];
+  const totals = new Map();
+  for (const booking of bookings) {
+    if (booking.creatorId !== creatorId) continue;
+    const settlement = simulatedSettlement(booking);
+    if (!settlement) continue;
+
+    const job = {
+      bookingId: booking.id,
+      project: booking.terms.scope,
+      approvedAt: booking.history.findLast(({ to }) => to === "approved").at,
+      status: settlement.status,
+      currency: settlement.currency,
+    };
+    const total = totals.get(job.currency) ?? {
+      status: "simulated", currency: job.currency, jobCount: 0,
+    };
+    for (const amount of amounts) {
+      job[amount] = settlement[amount];
+      total[amount] = (total[amount] ?? 0) + job[amount];
+    }
+    jobs.push(job);
+    total.jobCount += 1;
+    totals.set(job.currency, total);
+  }
+  jobs.sort((left, right) => right.approvedAt.localeCompare(left.approvedAt));
+  return { status: "simulated", jobs, totals: [...totals.values()] };
+}
+
+function csvCell(value) {
+  if (typeof value === "number") return String(value);
+  const text = /^[\s]*[=+@-]|^[\t\r\n]/u.test(value) ? "'" + value : value;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+export function earningsCsv({ jobs, totals }) {
+  const rows = [
+    ["type", "status", "booking_id", "project", "approved_at", "currency",
+      "agreed_fee_cents", "creator_platform_fee_cents", "mentor_share_cents", "simulated_payout_cents", "job_count"],
+    ...jobs.map((job) => ["job", job.status, job.bookingId, job.project, job.approvedAt,
+      job.currency, ...amounts.map((amount) => job[amount]), 1]),
+    ...totals.map((total) => ["total", total.status, "", "", "",
+      total.currency, ...amounts.map((amount) => total[amount]), total.jobCount]),
+  ];
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
