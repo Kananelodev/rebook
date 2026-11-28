@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { PublicHub } from "../../lib/types.ts";
+import { api, errorMessage } from "../../lib/api.ts";
+import { useAuth } from "../../lib/auth.tsx";
 import { useApi } from "../../lib/useApi.ts";
 import { ShareIcon } from "../../components/icons.tsx";
-import { CopyButton, EmptyState, ErrorState, PageLoader } from "../../components/ui.tsx";
+import { Button, CopyButton, EmptyState, ErrorState, Field, Modal, Notice, PageLoader, useToast } from "../../components/ui.tsx";
 import { HubView } from "./HubView.tsx";
 
 export function PublicHubPage() {
@@ -47,6 +49,55 @@ export function PublicHubPage() {
         </span>
       </div>
       <HubView hub={data} />
+      <ReportLink handle={data.handle} />
     </div>
+  );
+}
+
+const reasons: [string, string][] = [
+  ["fake_or_impersonation", "Fake profile or impersonation"], ["stolen_work", "This is someone else's work"],
+  ["scam_or_fraud", "Scam or fraud"], ["inappropriate", "Inappropriate content"], ["other", "Something else"],
+];
+
+/** Signed-in visitors can flag a profile for a Rebook admin to review. */
+function ReportLink({ handle }: { handle: string }) {
+  const { me } = useAuth();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  if (!me || me.creatorHandle === handle) return null;
+  async function send() {
+    setBusy(true);
+    setProblem("");
+    try {
+      await api("/reports", { method: "POST", json: { handle, reason, details } });
+      toast("Thanks. A Rebook admin will review this profile.");
+      setOpen(false);
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <p style={{ textAlign: "center", margin: "24px 0 0" }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Report this profile</button></p>
+      <Modal open={open} title="Report this profile" onClose={() => setOpen(false)}>
+        <div className="stack">
+          {problem && <Notice tone="error">{problem}</Notice>}
+          <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="strong small" style={{ marginBottom: 6 }}>What's wrong?</legend>
+            {reasons.map(([value, label]) => (
+              <label key={value} className="check"><input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} /><span>{label}</span></label>
+            ))}
+          </fieldset>
+          <Field label="Details" optional><textarea className="textarea" value={details} maxLength={1000} onChange={(e) => setDetails(e.target.value)} /></Field>
+          <Button variant="primary" loading={busy} disabled={!reason} onClick={send}>Send report</Button>
+        </div>
+      </Modal>
+    </>
   );
 }

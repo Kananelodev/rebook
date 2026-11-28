@@ -149,13 +149,32 @@ export async function publicCopy(content: Buffer): Promise<Buffer> {
 }
 export const publicMediaUrl = (itemId: string) => `/api/public/media/${itemId}`;
 
-export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnabled = false } = {}) {
+export interface HubTrust {
+  /** Marketplace gate: only ID-verified creators can offer services. */
+  isIdVerified(userId: string): boolean;
+}
+
+/** Without a trust service (unit tests, scripts) every creator counts as verified. */
+const openTrust: HubTrust = { isIdVerified: () => true };
+
+export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust, { reviewEnabled = false } = {}) {
+  const isIdVerified = (userId: string) => trust.isIdVerified(userId);
+  /** Creator review (when enabled): a reviewer has approved this creator's work before anything goes public. */
   function requirePublishingReview(actor: Actor) {
     if (!reviewEnabled || db.prepare("SELECT is_demo FROM users WHERE id = ?").get(actor.userId)?.is_demo) return;
     if (!db.prepare("SELECT 1 FROM creator_reviews WHERE creator_id = ? AND status = 'approved'").get(actor.userId)) {
       throw new HubError("FORBIDDEN", "Complete creator review before publishing.");
     }
   }
+
+  /** Services are bookable, so they need both: an ID-verified person and an approved creator review. */
+  function requirePublishable(actor: Actor) {
+    if (!isIdVerified(actor.userId)) {
+      throw new HubError("VALIDATION", "Verify your ID before publishing services, so clients know who they're booking.");
+    }
+    requirePublishingReview(actor);
+  }
+
   function profileRow(userId: string) {
     return db.prepare("SELECT * FROM creator_profiles WHERE user_id = ?").get(userId);
   }
@@ -339,7 +358,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnable
       const values = serviceInput(input);
       const id = randomUUID();
       const published = input.published === true;
-      if (published) requirePublishingReview(actor);
+      if (published) requirePublishable(actor);
       db.prepare(`INSERT INTO services (id, creator_id, title, description, price_cents, currency, deliverables,
         usage_rights, turnaround_days, published, created_at) VALUES (?, ?, ?, ?, ?, 'ZAR', ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, values.title, values.description, values.priceCents, values.deliverables,
@@ -360,7 +379,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnable
     setServicePublished(actor: Actor, id: string, published: unknown): Service {
       ownedService(actor, id);
       const value = bool(published, "the service is public");
-      if (value) requirePublishingReview(actor);
+      if (value) requirePublishable(actor);
       db.prepare("UPDATE services SET published = ? WHERE id = ?").run(value ? 1 : 0, id);
       return toService(ownedService(actor, id));
     },
@@ -393,6 +412,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnable
         avatarUrl: demoAvatarUrl(String(row.user_id)),
         // Fictional seeded creators are labelled as samples on their public page.
         sample: Boolean(db.prepare("SELECT is_demo FROM users WHERE id = ?").get(row.user_id)?.is_demo),
+        idVerified: isIdVerified(String(row.user_id)),
         displayName: profile.displayName,
         discipline: profile.discipline,
         location: profile.location,
@@ -426,6 +446,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, { reviewEnable
         .map((row) => ({
           handle: String(row.handle),
           avatarUrl: demoAvatarUrl(String(row.user_id)),
+          idVerified: isIdVerified(String(row.user_id)),
           displayName: String(row.display_name),
           discipline: String(row.discipline),
           location: String(row.location),

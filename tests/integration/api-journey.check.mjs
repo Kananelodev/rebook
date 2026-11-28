@@ -8,7 +8,7 @@ import { disabledAi } from "../../api/adapters/ai/gemini.ts";
 import { loadConfig } from "../../api/config.mjs";
 import { createApp } from "../../api/server.mjs";
 import { seed } from "../../db/seeds/seed.mjs";
-import { png } from "../helpers/fixtures.mjs";
+import { png, saIdNumber } from "../helpers/fixtures.mjs";
 
 const quietLog = { warn() {}, error: console.error };
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
@@ -62,6 +62,24 @@ async function startApp(t, { demoMode = true, overrides = {}, ai = disabledAi } 
   return { base, client };
 }
 
+/** Email + phone codes (demo mode returns them, standing in for an inbox and SMS). */
+async function verifyContact(user) {
+  const email = await user.post("/api/trust/contact/email/send", {});
+  await user.post("/api/trust/contact/email/confirm", { code: email.demoCode });
+  const phone = await user.post("/api/trust/contact/phone/send", { phone: "082 555 0101" });
+  await user.post("/api/trust/contact/phone/confirm", { code: phone.demoCode });
+}
+
+/** Contact, then ID (number + two photos), approved by a signed-in admin. */
+async function verifyId(user, admin, idNumber) {
+  await verifyContact(user);
+  const started = await user.post("/api/trust/person", { legalName: "Test Person", idNumber, consent: true }, 201);
+  await user.upload(`/api/trust/verifications/${started.id}/documents/id_document`, png(4), 200);
+  await user.upload(`/api/trust/verifications/${started.id}/documents/selfie`, png(5), 200);
+  await user.post(`/api/trust/verifications/${started.id}/submit`);
+  await admin.post(`/api/admin/verifications/${started.id}/decision`, { decision: "approved" });
+}
+
 test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, earnings", async (t) => {
   const { client } = await startApp(t);
 
@@ -91,9 +109,15 @@ test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, ear
   assert.equal(item.published, false);
   await creator.post(`/api/hub/items/${item.id}/publish`, { permissionConfirmed: false }, 422);
   await creator.post(`/api/hub/items/${item.id}/publish`, { permissionConfirmed: true });
-  const service = await creator.post("/api/hub/services", {
+  const serviceInput = {
     title: "Event coverage", priceCents: 150000, deliverables: "40 edited photos", usageRights: "Social media", published: true,
-  }, 201);
+  };
+  await creator.post("/api/hub/services", serviceInput, 422); // services need a verified ID
+  const admin = client();
+  await admin.demo("demo-admin");
+  await verifyId(creator, admin, saIdNumber("990315", "0077"));
+  assert.equal((await creator.get("/api/trust/me")).level, 2);
+  const service = await creator.post("/api/hub/services", serviceInput, 201);
   const visitor = client();
   await visitor.get("/api/public/creators/zinhle-shoots", 404);
   await creator.post("/api/hub/publish", { published: true });
@@ -119,6 +143,8 @@ test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, ear
   await business.post("/api/auth/signup", {
     email: "owner@example.com", password: "a-good-password", displayName: "Owner", accountType: "business", businessName: "Bakery",
   }, 201);
+  await business.post("/api/bookings", { handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow() }, 403); // verify contact first
+  await verifyContact(business);
   const brief = await business.post("/api/studio/drafts", { kind: "brief", input: { product: "Bread", goal: "Footfall" } }, 201);
   await business.post("/api/bookings", { handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow(), briefId: brief.id }, 422);
   await business.post(`/api/studio/drafts/${brief.id}/approve`);
@@ -279,7 +305,7 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   const { client } = await startApp(t);
   const visitor = client();
   const profiles = await visitor.get("/api/auth/demo-profiles");
-  assert.equal(profiles.length, 6);
+  assert.equal(profiles.length, 7);
   assert.equal(profiles.find((p) => p.userId === "demo-thando").avatarUrl, "/assets/avatars/thando-mokoena.jpg");
   assert.equal(profiles.find((p) => p.userId === "demo-other-cashier").avatarUrl, "/assets/avatars/kasi-corner-cashier.jpg");
   const thando = client();
@@ -320,6 +346,45 @@ test("behind a proxy, sign-in limits count each visitor, not the proxy", async (
   for (let index = 0; index < 10; index++) await attempt("198.51.100.7", 401);
   await attempt("198.51.100.7", 429);
   await attempt("203.0.113.9", 401); // another visitor behind the same proxy is unaffected
+});
+
+test("verification documents and decisions are admin-only over HTTP", async (t) => {
+  const { client } = await startApp(t);
+  const person = client();
+  await person.post("/api/auth/signup", { email: "kyc@example.com", password: "a-good-password", displayName: "K", accountType: "client" }, 201);
+  await verifyContact(person);
+  const started = await person.post("/api/trust/person", { legalName: "K Person", idNumber: saIdNumber("010101", "0555"), consent: true }, 201);
+  await person.upload(`/api/trust/verifications/${started.id}/documents/id_document`, png(6), 200);
+  await person.upload(`/api/trust/verifications/${started.id}/documents/selfie`, png(7), 200);
+  await person.post(`/api/trust/verifications/${started.id}/submit`);
+
+  const creator = client();
+  await creator.demo("demo-thando");
+  await creator.get("/api/admin/verifications", 403);
+  await creator.call(`/api/admin/verifications/${started.id}/documents/selfie`, { status: 403 });
+  await creator.post(`/api/admin/verifications/${started.id}/decision`, { decision: "approved" }, 403);
+  await client().get("/api/admin/verifications", 401);
+
+  const admin = client();
+  await admin.demo("demo-admin");
+  const queue = await admin.get("/api/admin/verifications");
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].accountName, "K");
+  const selfie = await admin.call(`/api/admin/verifications/${started.id}/documents/selfie`, { status: 200 });
+  assert.equal(selfie.headers.get("content-type"), "image/png");
+  await admin.post(`/api/admin/verifications/${started.id}/decision`, { decision: "rejected" }, 422); // needs a reason
+  await admin.post(`/api/admin/verifications/${started.id}/decision`, { decision: "rejected", reason: "Selfie doesn't match the ID photo." });
+  await admin.call(`/api/admin/verifications/${started.id}/documents/selfie`, { status: 404 }); // deleted
+  const status = await person.get("/api/trust/me");
+  assert.equal(status.identity.status, "rejected");
+  assert.equal(status.identity.reason, "Selfie doesn't match the ID photo.");
+
+  // Seeded demo accounts arrive verified; the car wash is a verified business.
+  const thandoPage = await client().get("/api/public/creators/thando-visuals");
+  assert.equal(thandoPage.idVerified, true);
+  const manager = client();
+  await manager.demo("demo-dlamini");
+  assert.equal((await manager.get("/api/trust/me")).businessVerified, true);
 });
 
 test("Google sign-in uses the public client ID and requires a credential before creating a session", async (t) => {

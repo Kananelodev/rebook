@@ -1,10 +1,10 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { canBook, isCreator, isManager, useAuth } from "../lib/auth.tsx";
+import { canBook, isAdmin, isCreator, isManager, useAuth } from "../lib/auth.tsx";
 import type { Me } from "../lib/types.ts";
 import { Avatar } from "./Avatar.tsx";
 import {
-  BriefcaseIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
+  AlertIcon, BriefcaseIcon, CheckCircleIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
 } from "./icons.tsx";
 import { PageLoader } from "./ui.tsx";
 import { Wordmark } from "./brand.tsx";
@@ -54,6 +54,14 @@ interface NavItem { to: string; label: string; icon: ComponentType<SVGProps<SVGS
 
 /** Navigation by role. Up to 4 bottom tabs on mobile; everything in the desktop sidebar. */
 export function navFor(me: Me): NavItem[] {
+  if (isAdmin(me)) {
+    return [
+      { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
+      { to: "/app/admin/verifications", label: "Verifications", icon: CheckCircleIcon, tab: true },
+      { to: "/app/admin/reports", label: "Reports", icon: AlertIcon, tab: true },
+    ];
+  }
+  const verify: NavItem = { to: "/app/verify", label: "Verification", icon: CheckCircleIcon };
   if (isCreator(me)) {
     return [
       { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
@@ -62,6 +70,7 @@ export function navFor(me: Me): NavItem[] {
       { to: "/app/studio", label: "Studio AI", icon: SparklesIcon },
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
       { to: "/app/earnings", label: "Earnings", icon: WalletIcon, tab: true },
+      verify,
     ];
   }
   if (canBook(me)) {
@@ -71,6 +80,7 @@ export function navFor(me: Me): NavItem[] {
       ...(isManager(me) ? [{ to: "/app/studio", label: "Briefs", icon: SparklesIcon }] : []),
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
       { to: "/app/payments", label: "Payments", icon: WalletIcon, tab: true },
+      verify,
     ];
   }
   return [{ to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true }];
@@ -100,9 +110,9 @@ export function AppShell() {
         <header className="app-top">
           <Wordmark to="/app" />
           <span className="row" style={{ marginLeft: "auto", gap: 10 }}>
-            <span className="small" style={{ textAlign: "right", lineHeight: 1.25 }}>
+            <span className="small who">
               <span className="strong">{me.displayName}</span>
-              {org && <><br /><span className="subtle">{org}</span></>}
+              {org && <span className="subtle">{org}</span>}
             </span>
             <Avatar name={me.displayName} src={me.avatarUrl} small />
             <button type="button" className="icon-btn" onClick={leave} aria-label="Sign out" title="Sign out"><LogOutIcon /></button>

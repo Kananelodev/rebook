@@ -58,6 +58,7 @@ const people = [
   { id: "demo-cashier", name: "Car wash cashier", roles: ["cashier"], business: ["demo-dlamini-car-wash", "Dlamini Car Wash", "cashier"] },
   { id: "demo-lerato", name: "Lerato Nkosi", roles: ["client"] },
   { id: "demo-other-cashier", name: "Other shop cashier", roles: ["cashier"], business: ["demo-other-business", "Kasi Corner Shop", "cashier"] },
+  { id: "demo-admin", name: "Rebook admin (demo)", roles: ["admin"] },
 ];
 
 const demoPortfolio = [
@@ -102,8 +103,41 @@ async function refreshDemoPhotos(db, store) {
   return changed;
 }
 
+/**
+ * Fictional trust records for the demo: contact details verified for everyone,
+ * ID verified for the creators and the client, the car wash business verified,
+ * and a demo admin. Idempotent, so it also upgrades databases seeded earlier.
+ */
+function ensureDemoTrust(db) {
+  const now = new Date().toISOString();
+  let changed = false;
+  if (!db.prepare("SELECT 1 FROM users WHERE id = 'demo-admin'").get()) {
+    db.prepare("INSERT INTO users (id, display_name, roles, is_demo, created_at) VALUES ('demo-admin', 'Rebook admin (demo)', '[\"admin\"]', 1, ?)").run(now);
+    changed = true;
+  }
+  changed = db.prepare(`UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?), phone_verified_at = COALESCE(phone_verified_at, ?)
+    WHERE is_demo = 1 AND (email_verified_at IS NULL OR phone_verified_at IS NULL)`).run(now, now).changes > 0 || changed;
+  const approve = (kind, userId, businessId, details) => {
+    const exists = db.prepare("SELECT 1 FROM verifications WHERE kind = ? AND user_id = ? AND status = 'approved'").get(kind, userId);
+    if (exists) return;
+    db.prepare(`INSERT INTO verifications (id, kind, user_id, business_id, status, details, consent_at, created_at, submitted_at,
+      decided_at, decided_by, document_hashes) VALUES (?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, 'demo-admin', '{}')`)
+      .run(`demo-${kind}-${userId}`, kind, userId, businessId, JSON.stringify({ ...details, sample: true }), now, now, now, now);
+    changed = true;
+  };
+  approve("person", "demo-thando", null, { legalName: "Thando Mokoena (fictional)", idNumberMasked: "•••••••••0083" });
+  approve("person", "demo-naledi", null, { legalName: "Naledi Khumalo (fictional)", idNumberMasked: "•••••••••0089" });
+  approve("person", "demo-lerato", null, { legalName: "Lerato Nkosi (fictional)", idNumberMasked: "•••••••••0081" });
+  approve("person", "demo-dlamini", null, { legalName: "Sipho Dlamini (fictional)", idNumberMasked: "•••••••••0087" });
+  approve("business", "demo-dlamini", "demo-dlamini-car-wash", { registeredName: "Dlamini Car Wash (fictional)", registrationNumber: "2021/000000/07" });
+  return changed;
+}
+
 export async function seed(db, store) {
-  if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) return refreshDemoPhotos(db, store);
+  if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) {
+    const trustChanged = ensureDemoTrust(db);
+    return (await refreshDemoPhotos(db, store)) || trustChanged;
+  }
   const created = new Date().toISOString();
   transaction(db, () => {
     for (const [index, person] of people.entries()) {
@@ -161,6 +195,7 @@ export async function seed(db, store) {
     published: true,
   });
   hub.setProfilePublished(naledi, true);
+  ensureDemoTrust(db);
   return true;
 }
 

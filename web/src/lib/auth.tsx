@@ -53,6 +53,7 @@ export const hasRole = (me: Me | null, role: Role) => Boolean(me?.roles.includes
 export const isCreator = (me: Me | null) => hasRole(me, "creator");
 export const canBook = (me: Me | null) => hasRole(me, "client") || Boolean(me?.memberships.some((m) => m.role === "manager"));
 export const isManager = (me: Me | null) => Boolean(me?.memberships.some((m) => m.role === "manager"));
+export const isAdmin = (me: Me | null) => hasRole(me, "admin");
 
 /** Accept only local paths after sign-in. */
 export function safeNext(next: string | null): string {

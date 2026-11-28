@@ -5,7 +5,7 @@ import { Avatar } from "../../components/Avatar.tsx";
 import type { CreatorCard } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { MapPinIcon, SearchIcon } from "../../components/icons.tsx";
-import { EmptyState, ErrorState, Spinner } from "../../components/ui.tsx";
+import { EmptyState, ErrorState, Spinner, VerifiedBadge } from "../../components/ui.tsx";
 
 export function Directory() {
   const [query, setQuery] = useState("");
@@ -44,6 +44,7 @@ export function Directory() {
                   <Avatar name={creator.displayName} src={creator.avatarUrl} small />
                   <div className="stack-sm" style={{ gap: 2 }}>
                     <span className="strong">{creator.displayName}</span>
+                    {creator.idVerified && <span><VerifiedBadge verified /></span>}
                     <span className="small muted">{creator.discipline}</span>
                   </div>
                 </div>

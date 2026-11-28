@@ -9,7 +9,7 @@ import { GoogleButton } from "./GoogleButton.tsx";
 import { Avatar } from "../../components/Avatar.tsx";
 
 const roleLabel: Record<Role, string> = {
-  learner: "Learner", creator: "Creator", client: "Client", manager: "Business manager", cashier: "Cashier",
+  learner: "Learner", creator: "Creator", client: "Client", manager: "Business manager", cashier: "Cashier", admin: "Rebook admin",
 };
 
 export function SignIn() {

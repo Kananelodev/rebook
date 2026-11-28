@@ -1,4 +1,4 @@
-export type Role = "learner" | "creator" | "client" | "manager" | "cashier";
+export type Role = "learner" | "creator" | "client" | "manager" | "cashier" | "admin";
 
 export interface Me {
   avatarUrl?: string;
@@ -76,6 +76,7 @@ export interface PublicHub {
   bio: string;
   links: { label: string; url: string }[];
   completedJobs: number;
+  idVerified?: boolean;
   sample?: boolean;
   items: { id: string; title: string; caption: string; mediaUrl: string }[];
   services: Service[];
@@ -89,6 +90,7 @@ export interface CreatorCard {
   location: string;
   fromPriceCents: number | null;
   coverUrl: string | null;
+  idVerified?: boolean;
 }
 
 export type BookingStatus = "requested" | "accepted" | "delivered" | "changes_requested" | "approved";
@@ -113,6 +115,7 @@ export interface BookingView {
   creator: { userId: string; name: string; handle: string | null };
   requester: { kind: "business" | "client"; name: string };
   mentorId: string | null;
+  trust?: { creatorIdVerified: boolean; requester: { kind: "business" | "client"; verified: boolean } };
   history: { from: BookingStatus | null; to: BookingStatus; by: string; byName: string; at: string; note?: string }[];
   deliverables: { id: string; note: string; submittedAt: string; filename: string; sizeBytes: number; sha256: string }[];
   settlement: null | {
@@ -167,4 +170,46 @@ export interface Draft<C = PlanContent | BriefContent> {
   createdAt: string;
   updatedAt: string;
   approvedAt?: string;
+}
+
+export type VerificationStatus = "collecting" | "pending" | "approved" | "rejected";
+
+export interface Verification {
+  id: string;
+  status: VerificationStatus;
+  details: Record<string, string>;
+  documents: string[];
+  submittedAt?: string;
+  decidedAt?: string;
+  reason?: string;
+}
+
+export interface TrustStatus {
+  level: 0 | 1 | 2;
+  contact: {
+    email: { target: string | null; verified: boolean };
+    phone: { target: string | null; verified: boolean };
+  };
+  identity: Verification | null;
+  business: { businessId: string; businessName: string; verification: Verification | null } | null;
+  idVerified: boolean;
+  businessVerified: boolean;
+  consentText: string;
+}
+
+export interface QueueItem extends Verification {
+  kind: "person" | "business";
+  accountName: string;
+  businessName?: string;
+}
+
+export interface ReportItem {
+  id: string;
+  handle: string;
+  reason: string;
+  details: string;
+  reporter: string;
+  status: "open" | "resolved";
+  outcome?: string;
+  createdAt: string;
 }

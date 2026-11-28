@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { type Db, transaction } from "../../adapters/db.ts";
 
-export type Role = "learner" | "creator" | "client" | "manager" | "cashier";
+export type Role = "learner" | "creator" | "client" | "manager" | "cashier" | "admin";
 export type BusinessRole = Extract<Role, "manager" | "cashier">;
 export type AccountType = "creator" | "business" | "client";
 

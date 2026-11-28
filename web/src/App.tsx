@@ -14,6 +14,8 @@ import { PublicHubPage } from "./features/creator-hub/PublicHubPage.tsx";
 import { CreatorReview, ReviewQueue } from "./features/creator-hub/CreatorReview.tsx";
 import { HubEditor } from "./features/creator-hub/HubEditor.tsx";
 import { StudioPage } from "./features/studio-ai/StudioPage.tsx";
+import { VerifyPage } from "./features/trust/VerifyPage.tsx";
+import { ReportsPage, VerificationsPage } from "./features/admin/AdminPages.tsx";
 import { DraftPage } from "./features/studio-ai/DraftPage.tsx";
 import { BookService } from "./features/marketplace/BookService.tsx";
 import { BookingsPage } from "./features/marketplace/BookingsPage.tsx";
@@ -57,6 +59,9 @@ export function App() {
               <Route path="bookings/:id" element={<BookingDetail />} />
               <Route path="earnings" element={<EarningsPage />} />
               <Route path="payments" element={<PaymentsPage />} />
+              <Route path="verify" element={<VerifyPage />} />
+              <Route path="admin/verifications" element={<VerificationsPage />} />
+              <Route path="admin/reports" element={<ReportsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

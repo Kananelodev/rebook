@@ -6,7 +6,7 @@ import type { BookingView } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { DownloadIcon, FingerprintIcon, LockIcon, UploadIcon } from "../../components/icons.tsx";
 import {
-  BookingStepper, Button, ErrorState, Field, Modal, MoneySummary, Notice, PageHead, PageLoader, Simulated, StatusChip, useToast,
+  BookingStepper, Button, ErrorState, Field, Modal, MoneySummary, Notice, PageHead, PageLoader, Simulated, StatusChip, useToast, VerifiedBadge,
 } from "../../components/ui.tsx";
 
 const imageName = /\.(png|jpe?g|webp|gif)$/i;
@@ -23,7 +23,12 @@ export function BookingDetail() {
   return (
     <>
       <PageHead back={{ to: "/app/bookings", label: "Bookings" }} title={booking.terms.scope}
-        sub={<span className="row" style={{ gap: 8 }}><StatusChip status={booking.status} /><span>{creator ? "For" : "With"} {other}</span></span>} />
+        sub={<span className="row" style={{ gap: 8 }}><StatusChip status={booking.status} /><span>{creator ? "For" : "With"} {other}</span>
+          {booking.trust && (creator
+            ? (booking.trust.requester.verified
+              ? <VerifiedBadge kind={booking.trust.requester.kind === "business" ? "business" : "id"} verified />
+              : <span className="chip chip-warning">{booking.trust.requester.kind === "business" ? "Business not verified yet" : "ID not verified yet"}</span>)
+            : <VerifiedBadge verified={booking.trust.creatorIdVerified} />)}</span>} />
       <div className="stack-lg">
         <div className="card stack">
           <BookingStepper status={booking.status} />

@@ -10,6 +10,8 @@ import { createGeminiClient } from "./adapters/ai/gemini.ts";
 import { createAccounts } from "./domains/accounts/accounts.ts";
 import { createVault } from "./domains/vault/vault.ts";
 import { createHub } from "./domains/creators/hub.ts";
+import { createTrust } from "./domains/trust/verification.ts";
+import { createLogMessenger } from "./adapters/messaging.ts";
 import { createStudio } from "./domains/studio/studio.ts";
 import { createBookingStore } from "./domains/marketplace/store.ts";
 import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
@@ -20,8 +22,9 @@ import { creatorReviewRoutes } from "./routes/creator-review.mjs";
 import { hubRoutes } from "./routes/hub.mjs";
 import { studioRoutes } from "./routes/studio.mjs";
 import { bookingRoutes } from "./routes/bookings.mjs";
+import { trustRoutes } from "./routes/trust.mjs";
 
-const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "HttpError"]);
+const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "HttpError"]);
 
 const staticTypes = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -61,18 +64,19 @@ async function serveWeb(webDist, path) {
 }
 
 /** Builds the app around injected adapters, so tests can use :memory: and fakes. */
-export function createApp({ config = loadConfig(), db, store, ai, log = console } = {}) {
+export function createApp({ config = loadConfig(), db, store, ai, messenger, log = console } = {}) {
   db ??= openDb(config.dbFile);
   store ??= createDiskStore(config.uploadsDir);
   ai ??= createGeminiClient(config.ai, (message) => log.warn(message));
   const accounts = createAccounts(db, { demoMode: config.demoMode });
   const vault = createVault(db, store);
-  const hub = createHub(db, store, vault, { reviewEnabled: config.creatorReviewEnabled });
+  const trust = createTrust(db, store, messenger ?? createLogMessenger((line) => log.warn(line)), { demoMode: config.demoMode });
+  const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
@@ -83,6 +87,7 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
   creatorReviewRoutes(router, services);
   studioRoutes(router, services);
   bookingRoutes(router, services);
+  trustRoutes(router, services);
 
   async function handle(request) {
     const url = new URL(request.url, "http://localhost");

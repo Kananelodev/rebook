@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { api, errorMessage } from "../../lib/api.ts";
 import { isCreator, useAuth } from "../../lib/auth.tsx";
 import { money, parseRand } from "../../lib/format.ts";
-import type { Asset, HubOwnView, PortfolioItem, Profile, PublicHub, Service } from "../../lib/types.ts";
+import type { Asset, HubOwnView, PortfolioItem, Profile, PublicHub, Service, TrustStatus } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { RoleGate } from "../../components/layout.tsx";
 import { CheckCircleIcon, CircleIcon, ImageIcon, PlusIcon, ShieldIcon } from "../../components/icons.tsx";
@@ -336,9 +336,13 @@ function PublishItem({ item, onClose, onDone }: { item: PortfolioItem | null; on
 function Services({ services, reload }: { services: Service[]; reload: () => void }) {
   const toast = useToast();
   const [editing, setEditing] = useState<Service | "new" | null>(null);
+  const { data: trust } = useApi<TrustStatus>("/trust/me");
   const [busyId, setBusyId] = useState("");
   return (
     <div className="stack">
+      {trust && !trust.idVerified && (
+        <Notice tone="warning">Clients book creators they can trust. <Link to="/app/verify">Verify your ID</Link> to publish services. You can still prepare them as drafts.</Notice>
+      )}
       <div className="card">
         <div className="row-between" style={{ marginBottom: 12 }}>
           <h2 style={{ margin: 0 }}>Services</h2>
