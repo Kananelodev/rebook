@@ -5,7 +5,7 @@ interface ButtonOptions {
   type: "standard";
   theme: "outline";
   size: "large";
-  text: "continue_with";
+  text: "continue_with" | "signup_with";
   shape: "pill";
   logo_alignment: "left";
   width: number;
@@ -52,8 +52,8 @@ const buttonWidth = (available: number) => Math.round(Math.min(400, Math.max(200
  *   "Continue as …" version is exactly as wide as the plain one;
  * - it only re-renders when the available width really changes (e.g. rotation).
  */
-export function GoogleButton({ clientId, onCredential, disabled = false }: {
-  clientId: string; onCredential: (credential: string) => void; disabled?: boolean;
+export function GoogleButton({ clientId, onCredential, disabled = false, signup = false }: {
+  clientId: string; onCredential: (credential: string) => void; disabled?: boolean; signup?: boolean;
 }) {
   const slot = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
@@ -74,7 +74,7 @@ export function GoogleButton({ clientId, onCredential, disabled = false }: {
       rendered = width;
       const target = document.createElement("div");
       element.replaceChildren(target);
-      api.renderButton(target, { type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "pill", logo_alignment: "left", width });
+      api.renderButton(target, { type: "standard", theme: "outline", size: "large", text: signup ? "signup_with" : "continue_with", shape: "pill", logo_alignment: "left", width });
     };
 
     loadGoogle().then((google) => {
@@ -98,7 +98,7 @@ export function GoogleButton({ clientId, onCredential, disabled = false }: {
       observer.disconnect();
       element.replaceChildren();
     };
-  }, [clientId]);
+  }, [clientId, signup]);
 
   if (failed) return <Notice tone="warning">Google sign-in could not load. Reload to try again or use email and password.</Notice>;
   return <div ref={slot} className="gsi-slot" aria-disabled={disabled || undefined} />;

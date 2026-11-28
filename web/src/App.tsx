@@ -15,6 +15,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 // The landing page also carries the Motion library, so app screens never download it.
 const Landing = page(() => import("./features/landing/Landing.tsx"), "Landing");
 const TermsPage = page(() => import("./features/legal/TermsPage.tsx"), "TermsPage");
+const AcceptTermsPage = page(() => import("./features/legal/TermsPage.tsx"), "AcceptTermsPage");
 const Home = page(() => import("./features/home/Home.tsx"), "Home");
 const VaultPage = page(() => import("./features/vault/VaultPage.tsx"), "VaultPage");
 const Directory = page(() => import("./features/creator-hub/Directory.tsx"), "Directory");
@@ -62,6 +63,7 @@ export function App() {
             <Route element={<PublicLayout />}>
               <Route index element={<Landing />} />
               <Route path="signin" element={<SignIn />} />
+              <Route path="terms/accept" element={<AcceptTermsPage />} />
               <Route path="terms" element={<TermsPage />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="creators" element={<Directory />} />

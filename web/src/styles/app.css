@@ -511,3 +511,7 @@ fieldset.card:disabled { opacity: 0.75; }
 
 /* Typesetting: no orphaned last words in running text (headings are balanced above). */
 p, li, dd, figcaption { text-wrap: pretty; }
+
+.signup-methods { align-items: stretch; }
+.signup-divider { display: flex; align-items: center; gap: 12px; text-align: center; }
+.signup-divider::before, .signup-divider::after { content: ""; flex: 1; border-top: 1px solid var(--linen-line); }
