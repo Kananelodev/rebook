@@ -1,29 +1,53 @@
-/* Design tokens from docs/rebook/design-guidelines.md (WCAG AA checked). */
+/* Rebook brand tokens (brand board v1, 28 Nov 2026). Light only: phones outdoors in daylight. */
 :root {
-  --primary-600: #0b6e4f;
-  --primary-700: #08513a;
-  --primary-50: #e7f3ee;
-  --accent-500: #f5b700;
-  --accent-50: #fff6d6;
-  --accent-700: #8a5a00;
+  /* Palette */
+  --paper: #f2f1ee;
+  --white: #ffffff;
+  --fog: #d9d9db;
+  --linen: #e9e5d6;
+  --linen-line: #cfc9b6;
+  --sky: #a8c8ea;
+  --wine: #7b0a24;
+  --wine-tint: #f2d6dc;
+  --ink: #1c0d0e;
+  --ink-soft: #4a3b3c;
+  --ink-line: #3a2a2b;
+  --blue: #3a6bb3;
+  --dot: #c9c6be;
+  --halftone-a: #cfcfcf;
+  --halftone-b: #4e4e4e;
+  --halftone-mid: #8e8e8e;
+  --on-ink-muted: #cbbfc0;
+  --on-ink-body: #e6dcdd;
+  --placeholder: #776a6b;
 
-  --ink-900: #14171f;
-  --ink-600: #4a5160;
-  --ink-400: #6b7280;
-  --border: #e3e6ea;
-  --surface: #ffffff;
-  --background: #f7f8f4;
+  /* Status (AA on paper and on their own tints) */
+  --ok: #1e5e2e;
+  --warn: #7a4b00;
+  --error: #a3122c;
+  --info: #2c5597;
 
-  --success: #1f7a45;
-  --warning: #b7791f;
-  --error: #c2352b;
-  --info: #2456c7;
+  /* Roles */
+  --background: var(--paper);
+  --surface: var(--white);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-subtle: #5b4a4b;
+  --border: #d9d6cf;
+  --accent: var(--wine);
+  /* Legacy aliases used by inline styles */
+  --primary-600: var(--wine);
+  --primary-700: var(--ink);
+  --primary-50: var(--linen);
+  --on-primary: var(--white);
 
-  --on-primary: #ffffff;
-  --text: var(--ink-900);
-  --text-muted: var(--ink-600);
-  --text-subtle: var(--ink-400);
+  /* Type */
+  --font-display: "Montserrat", "Arial Black", Arial, sans-serif;
+  --font-body: "Montserrat", Arial, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "Space Mono", ui-monospace, Menlo, monospace;
 
+  /* Spacing (8-point) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -34,42 +58,16 @@
   --space-8: 64px;
   --space-9: 96px;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgba(20, 23, 31, 0.06);
-  --shadow-md: 0 8px 24px rgba(20, 23, 31, 0.1);
+  /* Shape */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(28, 13, 14, 0.06);
+  --shadow-md: 0 10px 28px rgba(28, 13, 14, 0.14);
 
-  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-
-  --content-max: 1200px;
-  --sidebar: 240px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --content-max: 1240px;
+  --sidebar: 248px;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1412;
-    --surface: #182019;
-    --border: #2b3530;
-    --ink-900: #eef2ef;
-    --ink-600: #a3ada8;
-    --ink-400: #8b958f;
-    --primary-600: #34c38f;
-    --primary-700: #5fd6aa;
-    --primary-50: #16302a;
-    --on-primary: #0f1412;
-    --accent-50: #2d2611;
-    --accent-700: #f5cf5a;
-    --success: #5fd08b;
-    --warning: #e3a94a;
-    --error: #ff8a80;
-    --info: #8fb0ff;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
 }

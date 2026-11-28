@@ -34,7 +34,7 @@ export function PublicHubPage() {
   if (!data) return null;
   const url = `${window.location.origin}/c/${data.handle}`;
   return (
-    <div className="container" style={{ padding: "32px 16px 0", maxWidth: 960 }}>
+    <div className="container" style={{ padding: "24px 20px 0", maxWidth: 640 }}>
       <div className="row-between" style={{ marginBottom: 16 }}>
         <Link className="back" to="/creators" style={{ margin: 0 }}>← All creators</Link>
         <span className="row">

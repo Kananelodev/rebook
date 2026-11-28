@@ -1,43 +1,48 @@
 import { Link } from "react-router";
-import { initials, money } from "../../lib/format.ts";
+import { money } from "../../lib/format.ts";
 import type { PublicHub } from "../../lib/types.ts";
-import { BriefcaseIcon, ClockIcon, ExternalIcon, ImageIcon, MapPinIcon } from "../../components/icons.tsx";
+import { ExternalIcon, ImageIcon } from "../../components/icons.tsx";
 import { EmptyState } from "../../components/ui.tsx";
+import { Sparkle, Stage } from "../../components/brand.tsx";
 
 /**
  * The public Creator Hub. The editor's preview renders this same component,
  * so the preview always matches the public page.
  */
 export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: boolean }) {
+  const bookable = hub.services.length > 0;
+  const bookTo = hub.services.length === 1 ? `/c/${hub.handle}/book/${hub.services[0]!.id}` : "#services";
   return (
     <div className="stack-lg">
-      <section className="stack">
-        <div className="hub-head">
-          <span className="avatar" aria-hidden="true">{initials(hub.displayName)}</span>
-          <div className="stack-sm" style={{ gap: 2 }}>
-            <h1 style={{ fontSize: 28 }}>{hub.displayName}</h1>
-            <span className="muted">{hub.discipline}</span>
-            <span className="row small muted" style={{ gap: 12 }}>
-              {hub.location && <span className="row" style={{ gap: 4 }}><MapPinIcon width={16} />{hub.location}</span>}
-              <span className="row" style={{ gap: 4 }}><BriefcaseIcon width={16} />
-                {hub.completedJobs} completed job{hub.completedJobs === 1 ? "" : "s"} on Rebook</span>
-            </span>
-          </div>
-        </div>
-        {hub.bio && <p style={{ maxWidth: "68ch", whiteSpace: "pre-line" }}>{hub.bio}</p>}
-        {hub.links.length > 0 && (
-          <div className="row">
-            {hub.links.map((link) => (
-              <a key={link.url} className="btn btn-ghost btn-sm" href={link.url} target="_blank" rel="noopener noreferrer nofollow">
-                {link.label}<ExternalIcon />
-              </a>
-            ))}
-          </div>
-        )}
+      <Stage photo={hub.avatarUrl ?? "hub"} height={300} spark="var(--blue)"
+        note={bookable ? <span className="bubble bubble-ink" style={{ fontSize: 12 }}>open for bookings</span> : undefined} />
+
+      <section className="stack-sm" style={{ gap: 4 }}>
+        <h1 style={{ fontSize: 32 }}>{hub.displayName}</h1>
+        {hub.discipline && <p className="serif-lg" style={{ color: "var(--wine)" }}>{hub.discipline.toLowerCase()}</p>}
+        {hub.location && <p className="meta muted">{hub.location}</p>}
+        {hub.sample && <p className="meta" style={{ color: "var(--wine)" }}>Sample profile · AI-generated photos</p>}
       </section>
 
+      <div className="grid-3" style={{ gap: 8 }}>
+        <div className="stat tile-linen"><span className="value">{hub.items.length}</span><span className="label">portfolio pieces</span></div>
+        <div className="stat tile-sky"><span className="value">{hub.completedJobs}</span><span className="label">jobs done on rebook</span></div>
+        <div className="stat tile-wine"><span className="value">{hub.services.length}</span><span className="label">services</span></div>
+      </div>
+
+      {hub.bio && <p style={{ maxWidth: "62ch", whiteSpace: "pre-line" }}>{hub.bio}</p>}
+      {hub.links.length > 0 && (
+        <div className="row" style={{ gap: 8 }}>
+          {hub.links.map((link) => (
+            <a key={link.url} className="btn btn-secondary btn-sm" href={link.url} target="_blank" rel="noopener noreferrer nofollow">
+              {link.label}<ExternalIcon />
+            </a>
+          ))}
+        </div>
+      )}
+
       <section aria-labelledby="work">
-        <h2 id="work" style={{ marginBottom: 12 }}>Work</h2>
+        <h2 id="work" style={{ fontSize: 16, marginBottom: 10 }}>Portfolio</h2>
         {hub.items.length === 0 ? (
           <div className="card"><EmptyState icon={<ImageIcon />} title="No published work yet" /></div>
         ) : (
@@ -52,34 +57,39 @@ export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: bo
         )}
       </section>
 
-      <section aria-labelledby="services">
-        <h2 id="services" style={{ marginBottom: 12 }}>Services</h2>
-        {hub.services.length === 0 ? (
-          <div className="card"><EmptyState icon={<BriefcaseIcon />} title="No services listed yet" /></div>
+      <section aria-labelledby="services-title" id="services">
+        <h2 id="services-title" style={{ fontSize: 16, marginBottom: 2 }}>Services</h2>
+        {!bookable ? (
+          <p className="muted small" style={{ paddingTop: 8 }}>No services listed yet.</p>
         ) : (
-          <div className="grid-2">
+          <div>
             {hub.services.map((service) => (
-              <article key={service.id} className="card service">
-                <div className="row-between" style={{ alignItems: "flex-start" }}>
-                  <h3 style={{ margin: 0 }}>{service.title}</h3>
-                  <span className="price">{money(service.priceCents, service.currency)}</span>
+              <div key={service.id} className="service-row">
+                <div className="stack-sm grow" style={{ gap: 2 }}>
+                  <span className="strong">{service.title}</span>
+                  <span className="small">{service.deliverables}</span>
+                  <span className="small muted">Delivered in {service.turnaroundDays} days · usage: {service.usageRights}</span>
+                  {service.description && <span className="small muted">{service.description}</span>}
+                  {preview ? (
+                    <span className="btn btn-secondary btn-sm" aria-disabled="true" style={{ alignSelf: "flex-start", marginTop: 8 }}>Book this</span>
+                  ) : (
+                    <Link className="btn btn-secondary btn-sm" to={`/c/${hub.handle}/book/${service.id}`} style={{ alignSelf: "flex-start", marginTop: 8 }}>Book this</Link>
+                  )}
                 </div>
-                {service.description && <p className="muted">{service.description}</p>}
-                <dl className="ledger small" style={{ margin: 0 }}>
-                  <div><dt className="muted">You get</dt><dd style={{ margin: 0, textAlign: "right" }}>{service.deliverables}</dd></div>
-                  <div><dt className="muted">Usage rights</dt><dd style={{ margin: 0, textAlign: "right" }}>{service.usageRights}</dd></div>
-                  <div><dt className="muted row" style={{ gap: 4 }}><ClockIcon width={14} />Turnaround</dt><dd style={{ margin: 0 }}>{service.turnaroundDays} days</dd></div>
-                </dl>
-                {preview ? (
-                  <span className="btn btn-primary" aria-disabled="true">Book this service</span>
-                ) : (
-                  <Link className="btn btn-primary" to={`/c/${hub.handle}/book/${service.id}`}>Book this service</Link>
-                )}
-              </article>
+                <span className="price">{money(service.priceCents, service.currency)}</span>
+              </div>
             ))}
           </div>
         )}
       </section>
+
+      {bookable && (preview ? (
+        <span className="btn btn-primary btn-block" aria-disabled="true">Book my services <Sparkle size={16} /></span>
+      ) : bookTo.startsWith("#") ? (
+        <a className="btn btn-primary btn-block" href={bookTo}>Book my services <Sparkle size={16} /></a>
+      ) : (
+        <Link className="btn btn-primary btn-block" to={bookTo}>Book my services <Sparkle size={16} /></Link>
+      ))}
     </div>
   );
 }

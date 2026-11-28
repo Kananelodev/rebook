@@ -273,3 +273,27 @@ test("campaign add-on: one confirmed purchase per token, bonuses within the cap"
   assert.equal(job.campaignBonusCents, 20000);
   assert.equal(job.campaignBonusNetCents, 18000);
 });
+
+test("fictional creator profiles use the provided demo portraits and portfolio photos", async (t) => {
+  const { client } = await startApp(t);
+  const visitor = client();
+  const profiles = await visitor.get("/api/auth/demo-profiles");
+  assert.equal(profiles.length, 6);
+  assert.equal(profiles.find((p) => p.userId === "demo-thando").avatarUrl, "/assets/avatars/thando-mokoena.jpg");
+  assert.equal(profiles.find((p) => p.userId === "demo-other-cashier").avatarUrl, "/assets/avatars/kasi-corner-cashier.jpg");
+  const thando = client();
+  await thando.demo("demo-thando");
+  const page = await visitor.get("/api/public/creators/thando-visuals");
+  assert.equal(page.avatarUrl, "/assets/avatars/thando-mokoena.jpg");
+  assert.equal(page.items.length, 2);
+  assert.ok(page.items.every((item) => item.caption.includes("AI-generated")));
+  const assets = (await thando.get("/api/vault/assets")).assets;
+  assert.equal(assets.length, 2);
+  assert.ok(assets.every((asset) => asset.filename.endsWith(".jpg")));
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+  const audioPage = await visitor.get("/api/public/creators/naledi-sound");
+  assert.equal(audioPage.avatarUrl, "/assets/avatars/naledi-khumalo.jpg");
+  assert.equal(audioPage.items.length, 1);
+  assert.equal((await naledi.get("/api/vault/assets")).assets[0].filename, "studio-session.jpg");
+});

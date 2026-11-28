@@ -17,7 +17,7 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   // Landing → sign up as a creator
   await creator.goto("/");
   await shot(creator, "01-landing");
-  await creator.getByRole("link", { name: "Create your free Creator Hub" }).click();
+  await creator.getByRole("link", { name: "Start free" }).click();
   await creator.getByLabel("Your name").fill("Ayanda Zulu");
   await creator.getByLabel("Email").fill(`${handle}@example.com`);
   await creator.getByLabel("Password").fill("a-strong-password");
@@ -38,7 +38,7 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await creator.getByLabel("Project").fill("Launch day");
   await creator.getByRole("button", { name: "Upload to Vault" }).click();
   const expectedHash = createHash("sha256").update(readFileSync(fixture("launch-day.png"))).digest("hex");
-  await expect(creator.getByText(expectedHash)).toBeVisible();
+  await expect(creator.getByText(expectedHash).first()).toBeVisible();
   await creator.getByLabel("File to check").setInputFiles(fixture("launch-day.png"));
   await expect(creator.getByText(/Match: identical to "launch-day.png"/)).toBeVisible();
   await shot(creator, "02-vault");
@@ -85,7 +85,7 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await expect(business.getByRole("heading", { name: "Ayanda Zulu" })).toBeVisible();
   await expect(business.getByText("Restaurant menu shoot")).toBeVisible();
   await shot(business, "05-public-hub");
-  await business.getByRole("link", { name: "Book this service" }).click();
+  await business.getByRole("link", { name: "Book this", exact: true }).click();
   await expect(business).toHaveURL(/\/signin/);
   await business.getByRole("listitem").filter({ hasText: "Sipho Dlamini" }).getByRole("button", { name: "Continue" }).click();
   await expect(business).toHaveURL(/\/book\//);
@@ -114,7 +114,7 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
 
   // Creator sees the simulated payout: R450 − 10% = R405
   await creator.goto("/app/earnings");
-  await expect(creator.getByRole("cell", { name: "R 405.00" })).toBeVisible();
+  await expect(creator.getByText("R 405.00").first()).toBeVisible();
   await expect(creator.getByText("Simulated").first()).toBeVisible();
   await shot(creator, "08-earnings");
 });

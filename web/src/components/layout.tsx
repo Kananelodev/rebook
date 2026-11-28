@@ -2,36 +2,30 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { canBook, isCreator, isManager, useAuth } from "../lib/auth.tsx";
 import type { Me } from "../lib/types.ts";
-import { initials } from "../lib/format.ts";
+import { Avatar } from "./Avatar.tsx";
 import {
   BriefcaseIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
 } from "./icons.tsx";
 import { PageLoader } from "./ui.tsx";
-
-export function Brand({ to = "/" }: { to?: string }) {
-  return (
-    <Link to={to} className="brand" aria-label="Rebook home">
-      <img src="/favicon.svg" alt="" className="brand-mark" width={28} height={28} />
-      Rebook
-    </Link>
-  );
-}
+import { Wordmark } from "./brand.tsx";
 
 export function PublicLayout() {
   const { me } = useAuth();
+  const { pathname } = useLocation();
+  const onPoster = pathname === "/";
   return (
     <>
-      <header className="public-header">
+      <header className={`public-header${onPoster ? " on-blue" : ""}`}>
         <div className="container">
-          <Brand />
+          <Wordmark />
           <nav className="public-nav" aria-label="Main">
             <NavLink to="/creators" className="link hide-sm">Find creators</NavLink>
             {me ? (
-              <Link to="/app" className="btn btn-primary btn-sm">My workspace</Link>
+              <Link to="/app" className={`btn btn-sm ${onPoster ? "btn-light" : "btn-primary"}`}>My workspace</Link>
             ) : (
               <>
                 <Link to="/signin" className="link">Sign in</Link>
-                <Link to="/signup" className="btn btn-primary btn-sm">Join free</Link>
+                <Link to="/signup" className={`btn btn-sm ${onPoster ? "btn-light" : "btn-primary"}`}>Join free</Link>
               </>
             )}
           </nav>
@@ -40,10 +34,15 @@ export function PublicLayout() {
       <main>
         <Outlet />
       </main>
-      <footer className="public-footer">
+      <footer className={`public-footer${onPoster ? " flush" : ""}`}>
         <div className="container row-between">
-          <span>© {new Date().getFullYear()} Rebook · Built for independent creatives in South Africa</span>
-          <span>Payments in this MVP are simulated. No real money moves.</span>
+          <Wordmark light size={22} />
+          <nav className="row" aria-label="Footer" style={{ gap: 20 }}>
+            <Link to="/creators">Find creators</Link>
+            <Link to="/signup">Join free</Link>
+            <Link to="/signin">Sign in</Link>
+          </nav>
+          <span className="meta">Payments are simulated · Team FORGE · 2026</span>
         </div>
       </footer>
     </>
@@ -88,8 +87,8 @@ export function AppShell() {
   const org = me.memberships[0]?.businessName;
   return (
     <div className="app">
-      <aside className="sidebar" aria-label="Workspace">
-        <Brand to="/app" />
+      <aside className="sidebar on-dark" aria-label="Workspace">
+        <Wordmark to="/app" light />
         {items.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="nav"><Icon />{label}</NavLink>
         ))}
@@ -98,13 +97,13 @@ export function AppShell() {
       </aside>
       <div>
         <header className="app-top">
-          <Brand to="/app" />
-          <span className="row" style={{ marginLeft: "auto" }}>
-            <span className="small muted" style={{ textAlign: "right" }}>
-              <span className="strong" style={{ color: "var(--text)" }}>{me.displayName}</span>
-              {org && <><br />{org}</>}
+          <Wordmark to="/app" />
+          <span className="row" style={{ marginLeft: "auto", gap: 10 }}>
+            <span className="small" style={{ textAlign: "right", lineHeight: 1.25 }}>
+              <span className="strong">{me.displayName}</span>
+              {org && <><br /><span className="subtle">{org}</span></>}
             </span>
-            <span className="avatar avatar-sm" aria-hidden="true">{initials(me.displayName)}</span>
+            <Avatar name={me.displayName} src={me.avatarUrl} small />
             <button type="button" className="icon-btn" onClick={leave} aria-label="Sign out" title="Sign out"><LogOutIcon /></button>
           </span>
         </header>

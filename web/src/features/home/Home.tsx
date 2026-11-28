@@ -14,7 +14,7 @@ export function Home() {
   if (canBook(me)) return <BuyerHome name={first} manager={isManager(me)} />;
   return (
     <>
-      <PageHead title={`Hi ${first}`} sub={me.memberships[0]?.businessName} />
+      <PageHead title="Hi " outline={first} sub={me.memberships[0]?.businessName} />
       <div className="card stack">
         <h2 style={{ margin: 0 }}>Cashier account</h2>
         <p className="muted">Cashiers confirm one-time in-store campaign purchases for their own business only. The redemption screen is part of the campaign add-on and isn't in this release yet.</p>
@@ -38,7 +38,7 @@ function CreatorHome({ name }: { name: string }) {
 
   return (
     <>
-      <PageHead title={`Hi ${name}`} sub="Here's what's happening with your creative business." />
+      <PageHead title="Hi " outline={name} sub="here's what's happening with your creative business" />
       <div className="stack-lg">
         {hub && remaining > 0 && (
           <section className="card tinted stack">
@@ -88,7 +88,7 @@ function BuyerHome({ name, manager }: { name: string; manager: boolean }) {
   const review = active.filter((booking) => booking.status === "delivered");
   return (
     <>
-      <PageHead title={`Hi ${name}`} sub="Find creators, follow your bookings and approve work." actions={<Link className="btn btn-primary btn-sm" to="/creators">Find a creator</Link>} />
+      <PageHead title="Hi " outline={name} sub="find creators, follow bookings, approve work" actions={<Link className="btn btn-primary btn-sm" to="/creators">Find a creator</Link>} />
       <div className="stack-lg">
         {review.length > 0 && (
           <section className="card tinted">
