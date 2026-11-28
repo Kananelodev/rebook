@@ -18,10 +18,11 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
   return (
     <div className="stack-lg">
       <Stage photo={hub.avatarUrl ?? "hub"} height={300} spark="var(--blue)"
-        note={bookable ? <span className="bubble bubble-ink" style={{ fontSize: 12 }}>open for bookings</span> : undefined} />
+        note={bookable ? <span className="bubble bubble-ink" style={{ fontSize: "var(--fs-micro)" }}>open for bookings</span> : undefined} />
 
       <section className="stack-sm" style={{ gap: 4 }}>
-        <h1 style={{ fontSize: 32 }}>{hub.displayName}</h1>
+        {/* In the editor's preview the page already has its own h1. */}
+        {preview ? <h2 style={{ fontSize: "var(--fs-headline)", margin: 0 }}>{hub.displayName}</h2> : <h1 style={{ fontSize: "var(--fs-headline)" }}>{hub.displayName}</h1>}
         {Boolean(hub.idVerified || hub.reviews?.count) && (
           <div className="row" style={{ gap: 10 }}>
             <VerifiedBadge verified={hub.idVerified} />
@@ -44,7 +45,7 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
       {hub.bio && <p style={{ maxWidth: "62ch", whiteSpace: "pre-line" }}>{hub.bio}</p>}
       {hub.badges && hub.badges.length > 0 && (
         <section aria-labelledby="badges-title" className="stack-sm">
-          <h2 id="badges-title" style={{ fontSize: 16, margin: 0 }}>Rebook Academy</h2>
+          <h2 id="badges-title" style={{ fontSize: "var(--fs-body)", margin: 0 }}>Rebook Academy</h2>
           <ul className="badge-list">
             {hub.badges.map((badge) => (
               <li key={badge.courseId}>
@@ -68,7 +69,7 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
       )}
 
       <section aria-labelledby="work">
-        <h2 id="work" style={{ fontSize: 16, marginBottom: 10 }}>Portfolio</h2>
+        <h2 id="work" style={{ fontSize: "var(--fs-body)", marginBottom: 10 }}>Portfolio</h2>
         {hub.items.length === 0 ? (
           <div className="card"><EmptyState icon={<ImageIcon />} title="No published work yet" /></div>
         ) : (
@@ -85,7 +86,7 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
 
       {hub.reviews && hub.reviews.count > 0 && (
         <section aria-labelledby="reviews-title" className="stack">
-          <h2 id="reviews-title" style={{ fontSize: 16, margin: 0 }}>
+          <h2 id="reviews-title" style={{ fontSize: "var(--fs-body)", margin: 0 }}>
             Reviews <span className="subtle" style={{ fontWeight: 500 }}>· from clients who booked on Rebook</span>
           </h2>
           {hub.reviews.recent.map((review) => (
@@ -100,7 +101,7 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
       )}
 
       <section aria-labelledby="services-title" id="services">
-        <h2 id="services-title" style={{ fontSize: 16, marginBottom: 2 }}>Services</h2>
+        <h2 id="services-title" style={{ fontSize: "var(--fs-body)", marginBottom: 2 }}>Services</h2>
         {!bookable ? (
           <p className="muted small" style={{ paddingTop: 8 }}>No services listed yet.</p>
         ) : (

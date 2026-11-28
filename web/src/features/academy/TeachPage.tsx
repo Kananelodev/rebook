@@ -134,7 +134,7 @@ function Editor({ view, reload }: { view?: TeachView; reload: () => void }) {
     <>
       <PageHead back={{ to: "/app/teach", label: "Teach" }} title={course ? course.title : "New course"}
         sub={course && <span className="row" style={{ gap: 8 }}><StatusChip status={statusChip[course.status]![0]} label={statusChip[course.status]![1]} />
-          {course.status === "published" && <Link className="small" to={`/academy/${course.id}`}>View public page</Link>}</span>} />
+          {course.status === "published" && <Link className="small tap" to={`/academy/${course.id}`}>View public page</Link>}</span>} />
       <div className="stack-lg">
         {course?.status === "rejected" && course.reviewNote && <Notice tone="warning"><strong>From the Rebook reviewer:</strong> {course.reviewNote}</Notice>}
         {course?.status === "in_review" && <Notice tone="info">A Rebook admin is reviewing this course, usually within a day. It goes public once approved.</Notice>}
@@ -174,7 +174,7 @@ function Editor({ view, reload }: { view?: TeachView; reload: () => void }) {
           </fieldset>
 
           <fieldset className="card stack" disabled={!editable} style={{ border: 0, margin: 0 }}>
-            <legend className="strong" style={{ fontSize: 20, fontFamily: "var(--font-display)", fontWeight: 900, padding: 0 }}>Lessons</legend>
+            <legend className="strong" style={{ fontSize: "var(--fs-title)", fontFamily: "var(--font-display)", fontWeight: 900, padding: 0 }}>Lessons</legend>
             {lessons.map((lesson, index) => (
               <div key={lesson.id ?? index} className="lesson-edit stack-sm">
                 <div className="row-between">
@@ -201,7 +201,7 @@ function Editor({ view, reload }: { view?: TeachView; reload: () => void }) {
           </fieldset>
 
           <fieldset className="card stack" disabled={!editable} style={{ border: 0, margin: 0 }}>
-            <legend className="strong" style={{ fontSize: 20, fontFamily: "var(--font-display)", fontWeight: 900, padding: 0 }}>Practical task</legend>
+            <legend className="strong" style={{ fontSize: "var(--fs-title)", fontFamily: "var(--font-display)", fontWeight: 900, padding: 0 }}>Practical task</legend>
             <p className="small muted" style={{ margin: 0 }}>Learners submit this to you. When you mark it passed, they earn the course badge.</p>
             <Field label="Task title"><input className="input" value={form.taskTitle} onChange={set("taskTitle")} maxLength={120} placeholder="Photograph three products" /></Field>
             <Field label="What to do"><textarea className="textarea" value={form.taskBrief} onChange={set("taskBrief")} maxLength={1500} /></Field>

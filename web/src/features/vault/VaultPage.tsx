@@ -53,15 +53,15 @@ function Vault() {
         <div className="stack-lg">
           <section className="tile tile-ink stack" aria-labelledby="vault-title" style={{ padding: "24px 20px" }}>
             <div>
-              <h1 id="vault-title" className="poster" style={{ fontSize: "clamp(38px, 11.5vw, 60px)" }} aria-label="Protected">
+              <h1 id="vault-title" className="poster" style={{ fontSize: "var(--fs-page-poster)" }} aria-label="Protected">
                 <span aria-hidden="true">PRO</span><span className="outline" aria-hidden="true">TECTED</span>
               </h1>
               <p className="serif-lg" style={{ color: "var(--sky)", marginTop: 6 }}>your work, on record</p>
               <p className="row meta" style={{ gap: 6, marginTop: 10, color: "var(--fog)" }}><LockIcon width={14} />Private to you</p>
             </div>
             <div className="stage dotted" style={{ height: 170 }}>
-              <div className="halftone" aria-hidden="true" style={{ ...photoFill(latest && /.(png|jpe?g|webp|gif)$/i.test(latest.filename) ? `/api/vault/assets/${latest.id}/preview` : "vault"), position: "absolute", left: 22, top: 20, width: 130, height: 130, borderRadius: 10, transform: "rotate(-4deg)" }} />
-              <p className="bubble bubble-wine bubble-right" style={{ position: "absolute", right: 16, top: 22, maxWidth: 170, fontSize: 13 }}>
+              <div className="halftone" aria-hidden="true" style={{ ...photoFill(latest && /\.(png|jpe?g|webp|gif)$/i.test(latest.filename) ? `/api/vault/assets/${latest.id}/preview` : "vault"), position: "absolute", left: 22, top: 20, width: 130, height: 130, borderRadius: "var(--radius-sm)", transform: "rotate(-4deg)" }} />
+              <p className="bubble bubble-wine bubble-right" style={{ position: "absolute", right: 16, top: 22, maxWidth: 170, fontSize: "var(--fs-small)" }}>
                 {latest ? "Fingerprint saved. Nobody can quietly swap this file." : "Upload a file and its fingerprint is saved here."}
               </p>
               <Sparkle size={26} color="var(--blue)" style={{ position: "absolute", right: 28, bottom: 18 }} />

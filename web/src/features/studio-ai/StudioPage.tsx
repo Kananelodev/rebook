@@ -67,7 +67,7 @@ export function StudioHeader({ title, tagline, request, meta }:
   return (
     <section className="tile tile-sky poster-light" style={{ position: "relative", padding: "20px 20px 22px", marginBottom: 24, overflow: "hidden" }}>
       <span className="meta" aria-hidden="true" style={{ position: "absolute", right: 8, top: 96, writingMode: "vertical-rl" }}>rebook · studio ai</span>
-      <h1 className="poster" style={{ fontSize: "clamp(48px, 13vw, 64px)", color: "var(--white)" }} aria-label={title.join("")}>
+      <h1 className="poster" style={{ fontSize: "var(--fs-page-poster)", color: "var(--white)" }} aria-label={title.join("")}>
         <span aria-hidden="true">{title[0]}</span><span className="outline" aria-hidden="true">{title[1]}</span>
       </h1>
       <div className="row" style={{ marginTop: 4, gap: 10 }}><p className="serif-lg">{tagline}</p>{meta}</div>

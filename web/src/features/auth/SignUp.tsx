@@ -81,7 +81,7 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
           )}
           {!googleCredential && config.googleClientId && (
             <div className="signup-methods stack">
-              {!busy && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} signup />}
+              <GoogleButton clientId={config.googleClientId} onCredential={createAccount} signup disabled={busy} />
               <div className="signup-divider small muted"><span>or sign up with email</span></div>
             </div>
           )}

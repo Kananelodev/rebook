@@ -1,37 +1,49 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, useEffect, type ComponentType } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { AuthProvider } from "./lib/auth.tsx";
 import { AppShell, PublicLayout, RequireAuth } from "./components/layout.tsx";
-import { PageLoader, ToastProvider } from "./components/ui.tsx";
-
-// The landing page carries the Motion library; app screens never download it.
-const Landing = lazy(() => import("./features/landing/Landing.tsx").then((module) => ({ default: module.Landing })));
-import { AcceptTermsPage, TermsPage } from "./features/legal/TermsPage.tsx";
+import { ToastProvider } from "./components/ui.tsx";
 import { SignIn } from "./features/auth/SignIn.tsx";
 import { SignUp } from "./features/auth/SignUp.tsx";
-import { Home } from "./features/home/Home.tsx";
-import { VaultPage } from "./features/vault/VaultPage.tsx";
-import { Directory } from "./features/creator-hub/Directory.tsx";
-import { PublicHubPage } from "./features/creator-hub/PublicHubPage.tsx";
-import { CreatorReview, ReviewQueue } from "./features/creator-hub/CreatorReview.tsx";
-import { HubEditor } from "./features/creator-hub/HubEditor.tsx";
-import { StudioPage } from "./features/studio-ai/StudioPage.tsx";
-import { VerifyPage } from "./features/trust/VerifyPage.tsx";
-import { ReportsPage, VerificationsPage } from "./features/admin/AdminPages.tsx";
-import { DraftPage } from "./features/studio-ai/DraftPage.tsx";
-import { BookService } from "./features/marketplace/BookService.tsx";
-import { BookingsPage } from "./features/marketplace/BookingsPage.tsx";
-import { BookingDetail } from "./features/marketplace/BookingDetail.tsx";
-import { EarningsPage } from "./features/earnings/EarningsPage.tsx";
-import { JobsPage } from "./features/jobs/JobsPage.tsx";
-import { NewJobPage } from "./features/jobs/NewJobPage.tsx";
-import { JobDetail } from "./features/jobs/JobDetail.tsx";
-import { MatchPage } from "./features/matching/MatchPage.tsx";
-import { CatalogPage, CoursePage } from "./features/academy/CatalogPage.tsx";
-import { AcademyHome, LearnPage } from "./features/academy/LearnPage.tsx";
-import { CourseEditor, TeachPage } from "./features/academy/TeachPage.tsx";
-import { CourseReviewPage } from "./features/academy/CourseReviewPage.tsx";
-import { PaymentsPage } from "./features/earnings/PaymentsPage.tsx";
+
+/** A route's page, downloaded the first time someone opens it. */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => load().then((module) => ({ default: module[name] })));
+}
+
+// Every page is split out of the main bundle; the layouts show a loader while one arrives.
+// The landing page also carries the Motion library, so app screens never download it.
+const Landing = page(() => import("./features/landing/Landing.tsx"), "Landing");
+const TermsPage = page(() => import("./features/legal/TermsPage.tsx"), "TermsPage");
+const AcceptTermsPage = page(() => import("./features/legal/TermsPage.tsx"), "AcceptTermsPage");
+const Home = page(() => import("./features/home/Home.tsx"), "Home");
+const VaultPage = page(() => import("./features/vault/VaultPage.tsx"), "VaultPage");
+const Directory = page(() => import("./features/creator-hub/Directory.tsx"), "Directory");
+const PublicHubPage = page(() => import("./features/creator-hub/PublicHubPage.tsx"), "PublicHubPage");
+const CreatorReview = page(() => import("./features/creator-hub/CreatorReview.tsx"), "CreatorReview");
+const ReviewQueue = page(() => import("./features/creator-hub/CreatorReview.tsx"), "ReviewQueue");
+const HubEditor = page(() => import("./features/creator-hub/HubEditor.tsx"), "HubEditor");
+const StudioPage = page(() => import("./features/studio-ai/StudioPage.tsx"), "StudioPage");
+const VerifyPage = page(() => import("./features/trust/VerifyPage.tsx"), "VerifyPage");
+const ReportsPage = page(() => import("./features/admin/AdminPages.tsx"), "ReportsPage");
+const VerificationsPage = page(() => import("./features/admin/AdminPages.tsx"), "VerificationsPage");
+const DraftPage = page(() => import("./features/studio-ai/DraftPage.tsx"), "DraftPage");
+const BookService = page(() => import("./features/marketplace/BookService.tsx"), "BookService");
+const BookingsPage = page(() => import("./features/marketplace/BookingsPage.tsx"), "BookingsPage");
+const BookingDetail = page(() => import("./features/marketplace/BookingDetail.tsx"), "BookingDetail");
+const EarningsPage = page(() => import("./features/earnings/EarningsPage.tsx"), "EarningsPage");
+const JobsPage = page(() => import("./features/jobs/JobsPage.tsx"), "JobsPage");
+const NewJobPage = page(() => import("./features/jobs/NewJobPage.tsx"), "NewJobPage");
+const JobDetail = page(() => import("./features/jobs/JobDetail.tsx"), "JobDetail");
+const MatchPage = page(() => import("./features/matching/MatchPage.tsx"), "MatchPage");
+const CatalogPage = page(() => import("./features/academy/CatalogPage.tsx"), "CatalogPage");
+const CoursePage = page(() => import("./features/academy/CatalogPage.tsx"), "CoursePage");
+const AcademyHome = page(() => import("./features/academy/LearnPage.tsx"), "AcademyHome");
+const LearnPage = page(() => import("./features/academy/LearnPage.tsx"), "LearnPage");
+const CourseEditor = page(() => import("./features/academy/TeachPage.tsx"), "CourseEditor");
+const TeachPage = page(() => import("./features/academy/TeachPage.tsx"), "TeachPage");
+const CourseReviewPage = page(() => import("./features/academy/CourseReviewPage.tsx"), "CourseReviewPage");
+const PaymentsPage = page(() => import("./features/earnings/PaymentsPage.tsx"), "PaymentsPage");
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -49,7 +61,7 @@ export function App() {
         <ToastProvider>
           <Routes>
             <Route element={<PublicLayout />}>
-              <Route index element={<Suspense fallback={<PageLoader />}><Landing /></Suspense>} />
+              <Route index element={<Landing />} />
               <Route path="signin" element={<SignIn />} />
               <Route path="terms/accept" element={<AcceptTermsPage />} />
               <Route path="terms" element={<TermsPage />} />

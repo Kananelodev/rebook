@@ -113,7 +113,7 @@ function CreatorHome({ name }: { name: string }) {
         <section className="card">
           <div className="row-between" style={{ marginBottom: 8 }}>
             <h2 style={{ margin: 0 }}>Needs your attention</h2>
-            <Link to="/app/bookings" className="small">All bookings</Link>
+            <Link to="/app/bookings" className="small tap">All bookings</Link>
           </div>
           {needsAction.length ? <BookingList bookings={needsAction} /> : <p className="muted">Nothing waiting on you right now.</p>}
         </section>
@@ -151,7 +151,7 @@ function BuyerHome({ name, manager, gallery }: { name: string; manager: boolean;
         <section className="card">
           <div className="row-between" style={{ marginBottom: 8 }}>
             <h2 style={{ margin: 0 }}>Active bookings</h2>
-            <Link to="/app/bookings" className="small">All bookings</Link>
+            <Link to="/app/bookings" className="small tap">All bookings</Link>
           </div>
           {active.length ? <BookingList bookings={active} /> : (
             <EmptyState icon={<SearchIcon />} title="No active bookings" action={<Link className="btn btn-secondary" to="/creators">Browse creators</Link>}>

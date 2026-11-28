@@ -38,7 +38,7 @@ export function AddOns({ audience }: { audience: Audience }) {
           {tiles[audience].map((tile, index) => tile.photo ? (
             <m.article key={index} aria-hidden="true" style={{ ...photoFill(tile.photo), justifyContent: "flex-end" }}
               variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.5 } } }}>
-              <p className="bubble bubble-sky" style={{ fontSize: 16 }}>
+              <p className="bubble bubble-sky" style={{ fontSize: "var(--fs-body)" }}>
                 {audience === "business" ? <>local work, <span className="serif">local faces</span></> : <>your work, <span className="serif">not your follower count</span></>}
               </p>
             </m.article>
@@ -47,7 +47,7 @@ export function AddOns({ audience }: { audience: Audience }) {
               variants={{ hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: easeOut } } }}>
               <span className="tag" style={tile.tagColor ? { color: tile.tagColor } : undefined}>{tile.tag}</span>
               <div>
-                {tile.tag === "Earnings" ? <p className="poster" style={{ fontSize: 56, margin: 0, textTransform: "none" }}>{tile.title}</p> : <h3>{tile.title}</h3>}
+                {tile.tag === "Earnings" ? <p className="poster" style={{ fontSize: "var(--fs-numeral)", margin: 0, textTransform: "none" }}>{tile.title}</p> : <h3>{tile.title}</h3>}
                 <p>{tile.body}</p>
               </div>
             </m.article>

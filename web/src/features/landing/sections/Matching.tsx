@@ -91,8 +91,8 @@ export function Matching({ audience }: { audience: Audience }) {
     <section className="section on-dark lp-matching" aria-labelledby="match-title">
       <div className="container lp-split">
         <m.div {...reveal}>
-          <span className="lp-ai-tag"><Sparkle size={14} color="var(--sky)" /> Rebook AI</span>
           <h2 id="match-title" className="display">{text.title[0]} <span className="outline">{text.title[1]}</span></h2>
+          <span className="lp-ai-tag"><Sparkle size={14} color="var(--sky)" /> Rebook AI</span>
           <p className="lp-sub">{text.sub}</p>
           <div className="row lp-ctas">
             <Link to={text.cta.to} className="btn btn-light">{text.cta.label}</Link>

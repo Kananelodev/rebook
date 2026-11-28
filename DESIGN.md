@@ -56,11 +56,89 @@ typography:
     fontSize: "11px"
     fontWeight: 400
     letterSpacing: "0.1em"
+  micro:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "12px"
+    fontWeight: 800
+    lineHeight: 1.3
+  small:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "14px"
+    fontWeight: 500
+    lineHeight: 1.45
+  ui:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "15px"
+    fontWeight: 800
+    lineHeight: 1.1
+  lede:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "18px"
+    fontWeight: 500
+    lineHeight: 1.55
+  figure:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "24px"
+    fontWeight: 900
+    lineHeight: 1.05
+  subhead:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "28px"
+    fontWeight: 900
+    lineHeight: 1.05
+  headline-lg:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "46px"
+    fontWeight: 900
+    lineHeight: 0.98
+  numeral:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "60px"
+    fontWeight: 900
+    lineHeight: 1
+  step:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(24px, 2.6vw, 34px)"
+    fontWeight: 900
+    lineHeight: 1.05
+  tagline:
+    fontFamily: "Instrument Serif, Georgia, serif"
+    fontSize: "clamp(26px, 3vw, 40px)"
+    fontWeight: 400
+    lineHeight: 1.08
+  display-mixed:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(38px, 4.8vw, 66px)"
+    fontWeight: 900
+    lineHeight: 0.98
+  display:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(42px, 5.6vw, 80px)"
+    fontWeight: 900
+    lineHeight: 0.92
+  page-poster:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(42px, 12vw, 60px)"
+    fontWeight: 900
+    lineHeight: 0.86
+  hero:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(44px, 12vw, 96px)"
+    fontWeight: 900
+    lineHeight: 0.88
+  band:
+    fontFamily: "Montserrat, Arial, sans-serif"
+    fontSize: "clamp(60px, 11vw, 168px)"
+    fontWeight: 900
+    lineHeight: 0.86
 rounded:
+  notch: "4px"
   sm: "10px"
   input: "14px"
   md: "16px"
   lg: "22px"
+  screen: "30px"
+  device: "40px"
   pill: "999px"
 spacing:
   "1": "4px"
@@ -116,7 +194,8 @@ Name: Rebook
 Colors: primary: ink #1C0D0E; secondary: sky #A8C8EA; neutral: paper #F2F1EE; primary: wine #7B0A24; secondary: signal-blue #3A6BB3; neutral: linen #E9E5D6; neutral: fog #D9D9DB
 Fonts: Montserrat (poster, headline, title, body); Instrument Serif (accent); Space Mono (label)
 Spacing: 1 4px, 2 8px, 3 12px, 4 16px, 5 24px, 6 32px, 7 48px, 8 64px, 9 96px
-Radius: sm 10px, input 14px, md 16px, lg 22px, pill 999px
+Type scale: label 11, micro 12, small 14, ui 15, body 16, lede 18, title 22, figure 24, subhead 28, headline 34/46, numeral 60, plus fluid poster steps (tokens --fs-*)
+Radius: notch 4px, sm 10px, input 14px, md 16px, lg 22px, screen 30px, device 40px, pill 999px
 North Star: "The Creator's Poster"
 Rules:
 - The One Pop Rule. Each region has one saturated accent.
@@ -130,5 +209,6 @@ Do:
 - Do label every money figure as simulated or sample.
 - Do keep the serif to a single line or phrase.
 - Do theme browser surfaces: wine text selection, a signal-blue focus ring, an ink scrollbar.
+- Do size type and corners with the --fs-* and --radius-* tokens, never literal values.
 Map: web/public/photos/
 Full: .impeccable/design-full.md (read a section when you need its detail)

@@ -14,12 +14,13 @@ const sorts = [["", "Trusted first"], ["rating", "Top rated"], ["jobs", "Most jo
 export function Directory() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
-  const set = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
+  // Functional update: a debounced search must never overwrite a filter chosen meanwhile.
+  const set = (key: string, value: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
     if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { replace: true });
-  };
+    return next;
+  }, { replace: true });
   useEffect(() => {
     const timer = setTimeout(() => {
       if ((params.get("q") ?? "") !== query) set("q", query.trim());

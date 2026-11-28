@@ -60,7 +60,7 @@ export function BookingDetail() {
           )}
           {creator && booking.creator.handle === null && <p className="subtle">Booked by {booking.requester.name}.</p>}
           {!creator && booking.creator.handle && (
-            <Link className="small" to={`/c/${booking.creator.handle}`}>View {booking.creator.name}'s Creator Hub</Link>
+            <Link className="small tap" to={`/c/${booking.creator.handle}`}>View {booking.creator.name}'s Creator Hub</Link>
           )}
         </section>
 
