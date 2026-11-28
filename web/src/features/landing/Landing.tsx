@@ -17,7 +17,7 @@ export function Landing() {
         </div>
         <div className="container" style={{ paddingTop: 40 }}>
           <div style={{ maxWidth: 580 }}>
-            <p className="serif tagline">Lose your account. Keep your career.</p>
+            <p className="serif tagline">Learn, create and protect</p>
             <p className="lede" style={{ marginTop: 16 }}>
               Rebook is the digital home for creatives. Keep your originals safe and fingerprinted, publish a profile no
               algorithm can take away, plan projects with AI, get booked by local businesses and keep a record of every rand you earn.
