@@ -1,28 +1,10 @@
 # api/domains/accounts
 
-Identity, membership and permissions. Roles: learner, creator, manager, cashier. A cashier is scoped to one business.
+Identity, membership and permissions (`accounts.ts`). Roles: creator, client, manager, cashier and learner. A cashier is scoped to one business.
 
-## D2 demo backend
+- Sign-up as **creator**, **business** (creates the business and a manager membership) or **client**.
+- Passwords are scrypt-hashed. Sessions are random tokens stored as hashes and sent in an HttpOnly cookie.
+- `requireRole` / `requireBusinessRole` deny by default; routes map `UNAUTHENTICATED` → 401 and `FORBIDDEN` → 403.
+- Seeded fictional profiles (`is_demo = 1`) can be picked without a password only when `DEMO_MODE` is on.
 
-The isolated demo uses fictional profiles from the Team Brief v2 journey.
-Thando can learn and create, Naledi can create, Mr Dlamini manages the car wash,
-and its cashier can confirm purchases. A second business cashier gives the team
-a way to demonstrate a denied cross-business request.
-
-When the app scaffold is ready, create one `createDemoAccounts("demo")` instance
-only in demo configuration. Expose its fixture picker and sign-in only in that
-environment. Use the issued token as a bearer credential. Pass the authenticated
-actor to D6 booking operations and D7 confirmation. Use the business ID from
-the booking or campaign loaded by the server to check membership. Map
-`UNAUTHENTICATED` to HTTP 401 and `FORBIDDEN` to HTTP 403.
-
-Sessions expire after eight hours and reset on restart. This module supplies
-the server-side contract. HTTP routes and the sign-in screen belong in the
-app scaffold. Use the real identity provider and stored memberships for a live
-deployment.
-
-Run the checks with Node 24:
-
-```sh
-node --test tests/unit/accounts/demo-accounts.check.mjs
-```
+Checks: `tests/unit/accounts/accounts.check.mjs`.

@@ -1,0 +1,143 @@
+// Seeds fictional demo data. Safe to re-run: it skips if the demo profiles exist.
+//   npm run db:seed        add the demo data if missing
+//   npm run db:reset       delete the local database and uploads, then seed again
+import { rmSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
+import { loadConfig } from "../../api/config.mjs";
+import { openDb, transaction } from "../../api/adapters/db.ts";
+import { createDiskStore } from "../../api/adapters/storage.ts";
+import { createAccounts } from "../../api/domains/accounts/accounts.ts";
+import { createVault } from "../../api/domains/vault/vault.ts";
+import { createHub } from "../../api/domains/creators/hub.ts";
+
+/** A small generated PNG (sky, sun and ground), so the demo needs no external images. */
+export function scenePng({ width = 960, height = 640, sky, ground, sun }) {
+  const rows = [];
+  const horizon = Math.round(height * 0.62);
+  const [sunX, sunY, sunR] = [width * 0.72, height * 0.34, height * 0.13];
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3);
+    for (let x = 0; x < width; x++) {
+      const t = y / horizon;
+      let color = y < horizon
+        ? sky[0].map((c, i) => Math.round(c + (sky[1][i] - c) * t))
+        : ground.map((c) => Math.round(c * (1 - 0.25 * ((y - horizon) / (height - horizon)))));
+      if (Math.hypot(x - sunX, y - sunY) < sunR && y < horizon) color = sun;
+      // Simple building silhouettes on the horizon
+      const block = Math.floor(x / 80);
+      const top = horizon - 40 - ((block * 37) % 90);
+      if (y >= top && y < horizon && block % 3 !== 1) color = color.map((c) => Math.round(c * 0.45));
+      row.set(color, 1 + x * 3);
+    }
+    rows.push(row);
+  }
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const people = [
+  { id: "demo-thando", name: "Thando Mokoena", roles: ["learner", "creator"] },
+  { id: "demo-naledi", name: "Naledi Khumalo", roles: ["creator"] },
+  { id: "demo-dlamini", name: "Sipho Dlamini", roles: ["manager"], business: ["demo-dlamini-car-wash", "Dlamini Car Wash", "manager"] },
+  { id: "demo-cashier", name: "Car wash cashier", roles: ["cashier"], business: ["demo-dlamini-car-wash", "Dlamini Car Wash", "cashier"] },
+  { id: "demo-lerato", name: "Lerato Nkosi", roles: ["client"] },
+  { id: "demo-other-cashier", name: "Other shop cashier", roles: ["cashier"], business: ["demo-other-business", "Kasi Corner Shop", "cashier"] },
+];
+
+export function seed(db, store) {
+  if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) return false;
+  const created = new Date().toISOString();
+  transaction(db, () => {
+    for (const [index, person] of people.entries()) {
+      db.prepare("INSERT INTO users (id, display_name, roles, is_demo, created_at) VALUES (?, ?, ?, 1, ?)")
+        .run(person.id, person.name, JSON.stringify(person.roles), new Date(Date.parse(created) + index).toISOString());
+      if (person.business) {
+        const [businessId, businessName, role] = person.business;
+        db.prepare("INSERT OR IGNORE INTO businesses (id, name, created_at) VALUES (?, ?, ?)").run(businessId, businessName, created);
+        db.prepare("INSERT INTO memberships (user_id, business_id, role) VALUES (?, ?, ?)").run(person.id, businessId, role);
+      }
+    }
+  });
+
+  const accounts = createAccounts(db);
+  const vault = createVault(db, store);
+  const hub = createHub(db, store, vault);
+  const thando = accounts.loadActor("demo-thando");
+  const naledi = accounts.loadActor("demo-naledi");
+
+  hub.saveProfile(thando, {
+    handle: "thando-visuals", displayName: "Thando Mokoena", discipline: "Photographer & short-form video",
+    location: "Soweto, Johannesburg",
+    bio: "I photograph small businesses the way their regulars see them: busy, warm and proud. " +
+      "Product shots, storefronts and vertical video for social media.",
+    links: [{ label: "Portfolio PDF", url: "https://example.com/thando-portfolio" }],
+  });
+  const golden = vault.save(thando, "golden-hour-storefront.png",
+    scenePng({ sky: [[255, 183, 94], [255, 236, 200]], ground: [64, 84, 76], sun: [255, 246, 214] }),
+    { project: "Vilakazi Street storefronts", version: "final" });
+  const night = vault.save(thando, "night-market.png",
+    scenePng({ sky: [[24, 32, 74], [92, 72, 140]], ground: [30, 34, 40], sun: [245, 245, 220] }),
+    { project: "Night market series", version: "v2" });
+  hub.addItem(thando, { vaultAssetId: golden.id, title: "Golden hour storefronts", caption: "Vilakazi Street, shot on a phone at 17:40.", permissionConfirmed: true });
+  hub.addItem(thando, { vaultAssetId: night.id, title: "Night market", caption: "Low-light series for a local trader.", permissionConfirmed: true });
+  hub.addService(thando, {
+    title: "Small business photo shoot", priceCents: 50000, turnaroundDays: 5,
+    description: "A 2-hour shoot at your premises: storefront, team and products.",
+    deliverables: "10 edited photos (landscape and vertical)", usageRights: "Your website and social media pages, no time limit",
+    published: true,
+  });
+  hub.addService(thando, {
+    title: "Vertical promo video", priceCents: 120000, turnaroundDays: 7,
+    description: "A 30-second vertical video for TikTok, Reels and Shorts, with captions.",
+    deliverables: "One 30-second 9:16 video plus 3 cut-downs", usageRights: "Social media and in-store screens, 12 months",
+    published: true,
+  });
+  hub.setProfilePublished(thando, true);
+
+  hub.saveProfile(naledi, {
+    handle: "naledi-sound", displayName: "Naledi Khumalo", discipline: "Podcast producer & audio editor",
+    location: "Durban", bio: "Podcasts, voice-overs and jingles for brands that want to be heard.", links: [],
+  });
+  const studio = vault.save(naledi, "studio-session.png",
+    scenePng({ sky: [[46, 104, 98], [168, 214, 196]], ground: [52, 46, 60], sun: [255, 214, 120] }),
+    { project: "Studio sessions" });
+  hub.addItem(naledi, { vaultAssetId: studio.id, title: "Studio sessions", caption: "Recording a weekly business podcast.", permissionConfirmed: true });
+  hub.addService(naledi, {
+    title: "Podcast episode edit", priceCents: 80000, turnaroundDays: 4,
+    description: "Clean-up, levelling, intro and outro for one episode up to 45 minutes.",
+    deliverables: "Mastered MP3 and WAV, plus a 60-second audiogram", usageRights: "Podcast platforms and social media",
+    published: true,
+  });
+  hub.setProfilePublished(naledi, true);
+  return true;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const config = loadConfig();
+  if (process.argv.includes("--reset")) {
+    rmSync(config.dbFile, { force: true });
+    rmSync(config.dbFile + "-wal", { force: true });
+    rmSync(config.dbFile + "-shm", { force: true });
+    rmSync(config.uploadsDir, { recursive: true, force: true });
+    console.log(`Deleted the local database and uploads in ${config.dataDir}`);
+  }
+  const db = openDb(config.dbFile);
+  const added = seed(db, createDiskStore(config.uploadsDir));
+  console.log(added ? "Seeded fictional demo data." : "Demo data already present; nothing to do.");
+  db.close();
+}

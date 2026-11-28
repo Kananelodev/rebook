@@ -1,2 +1,7 @@
 node_modules/
 coverage/
+data/
+web/dist/
+.env
+test-results/
+playwright-report/

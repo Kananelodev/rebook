@@ -64,6 +64,36 @@ export function creatorEarnings(bookings, creatorId, redemptionsForBooking = new
   return { status: "simulated", jobs, totals: [...totals.values()] };
 }
 
+/** What the booking side (business or client) was charged, per approved booking. Simulated. */
+export function requesterPayments(bookings, redemptionsForBooking = new Map()) {
+  const jobs = [];
+  const totals = new Map();
+  for (const booking of bookings) {
+    const settlement = simulatedSettlement(booking, redemptionsForBooking.get(booking.id)?.values());
+    if (!settlement) continue;
+    const job = {
+      bookingId: booking.id,
+      project: booking.terms.scope,
+      approvedAt: booking.history.findLast(({ to }) => to === "approved").at,
+      status: settlement.status,
+      currency: settlement.currency,
+      agreedFeeCents: settlement.agreedFeeCents,
+      bookingFeeCents: settlement.creatorFeeCents,
+      bonusSpendCents: settlement.bonusSpendCents,
+      simulatedChargeCents: settlement.businessChargeCents,
+    };
+    const total = totals.get(job.currency) ?? {
+      status: "simulated", currency: job.currency, jobCount: 0, simulatedChargeCents: 0,
+    };
+    total.jobCount += 1;
+    total.simulatedChargeCents += job.simulatedChargeCents;
+    totals.set(job.currency, total);
+    jobs.push(job);
+  }
+  jobs.sort((left, right) => right.approvedAt.localeCompare(left.approvedAt));
+  return { status: "simulated", jobs, totals: [...totals.values()] };
+}
+
 function csvCell(value) {
   if (typeof value === "number") return String(value);
   const text = /^[\s]*[=+@-]|^[\t\r\n]/u.test(value) ? "'" + value : value;
