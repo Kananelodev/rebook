@@ -13,6 +13,7 @@ export interface AppConfig {
   demoMode: boolean;
   aiEnabled: boolean;
   googleClientId?: string;
+  creatorReviewEnabled?: boolean;
 }
 
 export interface Asset {

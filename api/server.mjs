@@ -16,6 +16,7 @@ import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
 import { createRouter, errorStatus, HttpError, parseCookies } from "./http.mjs";
 import { authRoutes, sessionCookieName } from "./routes/auth.mjs";
 import { vaultRoutes } from "./routes/vault.mjs";
+import { creatorReviewRoutes } from "./routes/creator-review.mjs";
 import { hubRoutes } from "./routes/hub.mjs";
 import { studioRoutes } from "./routes/studio.mjs";
 import { bookingRoutes } from "./routes/bookings.mjs";
@@ -66,19 +67,20 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
   ai ??= createGeminiClient(config.ai, (message) => log.warn(message));
   const accounts = createAccounts(db, { demoMode: config.demoMode });
   const vault = createVault(db, store);
-  const hub = createHub(db, store, vault);
+  const hub = createHub(db, store, vault, { reviewEnabled: config.creatorReviewEnabled });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
-  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled, ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}) }]);
+  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled, ...(config.creatorReviewEnabled ? { creatorReviewEnabled: true } : {}), ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}) }]);
   authRoutes(router, services);
   vaultRoutes(router, services);
   hubRoutes(router, services);
+  creatorReviewRoutes(router, services);
   studioRoutes(router, services);
   bookingRoutes(router, services);
 
