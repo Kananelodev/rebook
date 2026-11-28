@@ -11,6 +11,7 @@ import {
   approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
 } from "../domains/marketplace/booking.ts";
 import { creatorEarnings, earningsCsv, simulatedSettlement } from "../domains/payments/settlement.mjs";
+import { createPortfolios, PortfolioError } from "../domains/creators/portfolio.mjs";
 import { configuredStudioGenerator } from "../adapters/studio-ai.mjs";
 import { createStudio, StudioError } from "../domains/studio/drafts.mjs";
 import { DemoRedemptions, RedemptionError } from "../domains/campaigns/redemption.ts";
@@ -108,6 +109,10 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
   const accounts = createDemoAccounts("demo");
   const studio = createStudio({ generate: studioGenerator, businessId });
   const vault = createDemoVault();
+  const portfolios = createPortfolios({
+    vault,
+    displayNameFor: (userId) => accounts.listProfiles().find((profile) => profile.userId === userId).displayName,
+  });
   const redemptions = new DemoRedemptions();
   const bookings = new Map();
   const campaigns = new Map();
@@ -190,6 +195,37 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
         }];
       }
       return [200, earnings];
+    }
+
+    if (path === "/demo/portfolio") {
+      const signedIn = actor();
+      if (method === "GET") return [200, portfolios.getOwn(signedIn)];
+      if (method === "DELETE") {
+        portfolios.unpublish(signedIn);
+        return [204];
+      }
+      if (method === "POST" || method === "PUT") {
+        requireRole(signedIn, "creator");
+        const input = await readFields(request, {
+          headline: "string", location: "string", title: "string", description: "string",
+          service: "string", priceRand: "number", assetId: "string", publishPermission: "boolean",
+        });
+        const result = method === "POST"
+          ? await portfolios.preview(signedIn, input)
+          : await portfolios.publish(signedIn, input);
+        return [200, result];
+      }
+    }
+
+    const creatorPath = /^\/demo\/creators\/([a-z0-9-]+)(\/sample\.jpg)?$/.exec(path);
+    if (method === "GET" && creatorPath) {
+      const record = portfolios.getPublic(creatorPath[1]);
+      if (!record) return [404, { code: "NOT_FOUND" }];
+      if (!creatorPath[2]) return [200, record.profile];
+      return [200, record.image, {
+        "content-type": "image/jpeg",
+        "x-content-type-options": "nosniff",
+      }];
     }
 
     if (method === "POST" && path === "/demo/studio/drafts") {
@@ -335,7 +371,7 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
       response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
       response.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
     } catch (error) {
-      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError || error instanceof VaultError || error instanceof StudioError;
+      const known = error instanceof AccountError || error instanceof BookingError || error instanceof RedemptionError || error instanceof VaultError || error instanceof StudioError || error instanceof PortfolioError;
       if (!known) console.error(error);
       response.writeHead(known ? errorStatus[error.code] : 500, {
         "content-type": "application/json", "cache-control": "no-store",
