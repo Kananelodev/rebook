@@ -321,3 +321,12 @@ test("behind a proxy, sign-in limits count each visitor, not the proxy", async (
   await attempt("198.51.100.7", 429);
   await attempt("203.0.113.9", 401); // another visitor behind the same proxy is unaffected
 });
+
+test("Google sign-in uses the public client ID and requires a credential before creating a session", async (t) => {
+  const googleClientId = "test.apps.googleusercontent.com";
+  const { client } = await startApp(t, { overrides: { googleClientId } });
+  const visitor = client();
+  assert.equal((await visitor.get("/api/config")).googleClientId, googleClientId);
+  await visitor.post("/api/auth/google", { subject: "unverified", accountType: "creator" }, 422);
+  await visitor.get("/api/auth/me", 401);
+});

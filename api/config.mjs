@@ -18,6 +18,7 @@ export function loadConfig(overrides = {}) {
   const dataDir = resolve(repoRoot, process.env.DATA_DIR || "data");
   return {
     production,
+    googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || "",
     port: Number(process.env.PORT || 3000),
     host: process.env.HOST || (production ? "0.0.0.0" : "127.0.0.1"),
     dataDir,
