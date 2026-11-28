@@ -7,11 +7,11 @@ export function hubRoutes(router, { hub }) {
   router.post("/api/hub/publish", async (ctx) =>
     [200, hub.setProfilePublished(ctx.actor(), (await readJson(ctx.request)).published)]);
 
-  router.post("/api/hub/items", async (ctx) => [201, hub.addItem(ctx.actor(), await readJson(ctx.request))]);
+  router.post("/api/hub/items", async (ctx) => [201, await hub.addItem(ctx.actor(), await readJson(ctx.request))]);
   router.patch("/api/hub/items/:id", async (ctx) =>
     [200, hub.updateItem(ctx.actor(), ctx.params.id, await readJson(ctx.request))]);
   router.post("/api/hub/items/:id/publish", async (ctx) =>
-    [200, hub.publishItem(ctx.actor(), ctx.params.id, (await readJson(ctx.request)).permissionConfirmed)]);
+    [200, await hub.publishItem(ctx.actor(), ctx.params.id, (await readJson(ctx.request)).permissionConfirmed)]);
   router.post("/api/hub/items/:id/unpublish", (ctx) => [200, hub.unpublishItem(ctx.actor(), ctx.params.id)]);
   router.delete("/api/hub/items/:id", (ctx) => {
     hub.deleteItem(ctx.actor(), ctx.params.id);

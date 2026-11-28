@@ -59,7 +59,7 @@ const people = [
   { id: "demo-other-cashier", name: "Other shop cashier", roles: ["cashier"], business: ["demo-other-business", "Kasi Corner Shop", "cashier"] },
 ];
 
-export function seed(db, store) {
+export async function seed(db, store) {
   if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) return false;
   const created = new Date().toISOString();
   transaction(db, () => {
@@ -93,8 +93,8 @@ export function seed(db, store) {
   const night = vault.save(thando, "night-market.png",
     scenePng({ sky: [[24, 32, 74], [92, 72, 140]], ground: [30, 34, 40], sun: [245, 245, 220] }),
     { project: "Night market series", version: "v2" });
-  hub.addItem(thando, { vaultAssetId: golden.id, title: "Golden hour storefronts", caption: "Vilakazi Street, shot on a phone at 17:40.", permissionConfirmed: true });
-  hub.addItem(thando, { vaultAssetId: night.id, title: "Night market", caption: "Low-light series for a local trader.", permissionConfirmed: true });
+  await hub.addItem(thando, { vaultAssetId: golden.id, title: "Golden hour storefronts", caption: "Vilakazi Street, shot on a phone at 17:40.", permissionConfirmed: true });
+  await hub.addItem(thando, { vaultAssetId: night.id, title: "Night market", caption: "Low-light series for a local trader.", permissionConfirmed: true });
   hub.addService(thando, {
     title: "Small business photo shoot", priceCents: 50000, turnaroundDays: 5,
     description: "A 2-hour shoot at your premises: storefront, team and products.",
@@ -116,7 +116,7 @@ export function seed(db, store) {
   const studio = vault.save(naledi, "studio-session.png",
     scenePng({ sky: [[46, 104, 98], [168, 214, 196]], ground: [52, 46, 60], sun: [255, 214, 120] }),
     { project: "Studio sessions" });
-  hub.addItem(naledi, { vaultAssetId: studio.id, title: "Studio sessions", caption: "Recording a weekly business podcast.", permissionConfirmed: true });
+  await hub.addItem(naledi, { vaultAssetId: studio.id, title: "Studio sessions", caption: "Recording a weekly business podcast.", permissionConfirmed: true });
   hub.addService(naledi, {
     title: "Podcast episode edit", priceCents: 80000, turnaroundDays: 4,
     description: "Clean-up, levelling, intro and outro for one episode up to 45 minutes.",
@@ -137,7 +137,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`Deleted the local database and uploads in ${config.dataDir}`);
   }
   const db = openDb(config.dbFile);
-  const added = seed(db, createDiskStore(config.uploadsDir));
+  const added = await seed(db, createDiskStore(config.uploadsDir));
   console.log(added ? "Seeded fictional demo data." : "Demo data already present; nothing to do.");
   db.close();
 }

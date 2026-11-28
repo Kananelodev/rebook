@@ -17,7 +17,7 @@ const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10
 async function startApp(t, { demoMode = true } = {}) {
   const db = openDb(":memory:");
   const store = createMemoryStore();
-  seed(db, store);
+  await seed(db, store);
   const config = loadConfig({ demoMode, webDist: "does-not-exist" });
   const server = createApp({ config, db, store, ai: disabledAi, log: quietLog });
   server.listen(0, "127.0.0.1");
@@ -101,8 +101,8 @@ test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, ear
   const page = await visitor.get("/api/public/creators/zinhle-shoots");
   assert.equal(page.services[0].priceCents, 150000);
   const media = await visitor.call(page.items[0].mediaUrl, { status: 200 });
-  assert.equal(media.headers.get("content-type"), "image/png");
-  assert.equal(sha256(media.data), asset.sha256);
+  assert.equal(media.headers.get("content-type"), "image/jpeg");
+  assert.notEqual(sha256(media.data), asset.sha256); // a re-encoded copy, never the original
   assert.ok((await visitor.get("/api/public/creators")).some((card) => card.handle === "zinhle-shoots"));
   assert.equal(JSON.stringify(page).includes(asset.id), false);
   await visitor.get(`/api/vault/assets/${asset.id}`, 401);

@@ -5,6 +5,7 @@
  * published copy, never the Vault original.
  */
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import type { Db } from "../../adapters/db.ts";
 import type { BlobStore } from "../../adapters/storage.ts";
 import { type Actor, requireRole } from "../accounts/accounts.ts";
@@ -131,6 +132,20 @@ const toService = (row: Record<string, unknown>): Service => ({
 });
 
 const publishedKey = (itemId: string) => `published-${itemId}`;
+
+/** A web-sized JPEG of an image: auto-rotated, at most 1600 px, with all camera metadata (EXIF, GPS) removed. */
+export async function publicCopy(content: Buffer): Promise<Buffer> {
+  try {
+    return await sharp(content, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+  } catch {
+    throw new HubError("VALIDATION", "We couldn't read that image. Try a PNG, JPEG or WebP file.");
+  }
+}
 export const publicMediaUrl = (itemId: string) => `/api/public/media/${itemId}`;
 
 export function createHub(db: Db, store: BlobStore, vault: Vault) {
@@ -159,14 +174,15 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
     return row;
   }
 
-  /** Copies the Vault original to a separate public object. The original is never served publicly. */
-  function publishCopy(actor: Actor, itemId: string, vaultAssetId: string): string {
+  /**
+   * Writes a separate public copy of the Vault original. The original is never served publicly.
+   * The copy is re-encoded, which drops EXIF/GPS metadata from the creator's camera.
+   */
+  async function publishCopy(actor: Actor, itemId: string, vaultAssetId: string): Promise<void> {
     const asset = vault.findForOwner(actor, vaultAssetId);
     if (!asset) throw new HubError("NOT_FOUND", "That Vault file does not exist.");
-    const contentType = imageType(asset.content);
-    if (!contentType) throw new HubError("VALIDATION", "Portfolio items must be PNG, JPEG, WebP or GIF images.");
-    store.put(publishedKey(itemId), asset.content);
-    return contentType;
+    if (!imageType(asset.content)) throw new HubError("VALIDATION", "Portfolio items must be PNG, JPEG, WebP or GIF images.");
+    store.put(publishedKey(itemId), await publicCopy(asset.content));
   }
 
   function serviceInput(input: Record<string, unknown>) {
@@ -246,7 +262,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
     },
 
     /** Adds a Vault asset to the portfolio. Publishing needs explicit permission. */
-    addItem(actor: Actor, input: Record<string, unknown>, now = new Date()): PortfolioItem {
+    async addItem(actor: Actor, input: Record<string, unknown>, now = new Date()): Promise<PortfolioItem> {
       requireRole(actor, "creator");
       const vaultAssetId = text(input.vaultAssetId, "a Vault file", 64, { required: true });
       const title = text(input.title, "a title", 80, { required: true });
@@ -258,7 +274,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
       if (!contentType) throw new HubError("VALIDATION", "Portfolio items must be PNG, JPEG, WebP or GIF images.");
       const id = randomUUID();
       const position = Number(db.prepare("SELECT COUNT(*) AS n FROM portfolio_items WHERE creator_id = ?").get(actor.userId)!.n);
-      if (publish) publishCopy(actor, id, vaultAssetId);
+      if (publish) await publishCopy(actor, id, vaultAssetId);
       db.prepare(`INSERT INTO portfolio_items (id, creator_id, vault_asset_id, title, caption, content_type,
         published, permission_confirmed_at, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, vaultAssetId, title, caption, contentType, publish ? 1 : 0,
@@ -274,12 +290,12 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
       return toItem(ownedItem(actor, id));
     },
 
-    publishItem(actor: Actor, id: string, permissionConfirmed: unknown, now = new Date()): PortfolioItem {
+    async publishItem(actor: Actor, id: string, permissionConfirmed: unknown, now = new Date()): Promise<PortfolioItem> {
       const row = ownedItem(actor, id);
       if (permissionConfirmed !== true) {
         throw new HubError("VALIDATION", "Confirm you have permission to publish this work.");
       }
-      publishCopy(actor, id, String(row.vault_asset_id));
+      await publishCopy(actor, id, String(row.vault_asset_id));
       db.prepare("UPDATE portfolio_items SET published = 1, permission_confirmed_at = ? WHERE id = ?")
         .run(now.toISOString(), id);
       return toItem(ownedItem(actor, id));
@@ -376,7 +392,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault) {
         JOIN creator_profiles p ON p.user_id = i.creator_id
         WHERE i.id = ? AND i.published = 1 AND p.published = 1`).get(itemId);
       const content = row ? store.get(publishedKey(itemId)) : undefined;
-      return row && content ? { content, contentType: String(row.content_type) } : undefined;
+      return row && content ? { content, contentType: "image/jpeg" } : undefined;
     },
 
     /** Directory cards for every public Creator Hub. */
