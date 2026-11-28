@@ -193,13 +193,17 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   const { client, base } = await startApp(t);
   const thando = client();
   await thando.demo("demo-thando");
+  const thandoSeededAssets = (await thando.get("/api/vault/assets")).assets;
   const asset = await thando.upload("/api/vault/assets?filename=private.png", png(3));
   const naledi = client();
   await naledi.demo("demo-naledi");
   for (const suffix of ["", "/download", "/preview"]) {
     await naledi.get(`/api/vault/assets/${asset.id}${suffix}`, 404);
   }
-  assert.deepEqual((await naledi.get("/api/vault/assets")).assets.length, 1); // only Naledi's own seeded file
+  const nalediAssets = (await naledi.get("/api/vault/assets")).assets;
+  const thandoAssetIds = new Set([asset.id, ...thandoSeededAssets.map((entry) => entry.id)]);
+  assert.ok(nalediAssets.some((entry) => entry.filename === "studio-session.jpg"));
+  assert.ok(nalediAssets.every((entry) => !thandoAssetIds.has(entry.id)));
   const cashier = client();
   await cashier.demo("demo-cashier");
   await cashier.get("/api/vault/assets", 403);
@@ -210,7 +214,7 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   const exported = await thando.call("/api/vault/export", { status: 200 });
   assert.match(exported.headers.get("content-disposition"), /^attachment/);
   const archive = exported.data;
-  assert.equal(archive.assets.length, 3);
+  assert.deepEqual(archive.assets.map((entry) => entry.id).sort(), [...thandoAssetIds].sort());
   for (const entry of archive.assets) assert.equal(sha256(Buffer.from(entry.contentBase64, "base64")), entry.sha256);
 
   // CSRF: unsafe requests without the custom header are refused, even with a valid session.
@@ -285,15 +289,17 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   await thando.demo("demo-thando");
   const page = await visitor.get("/api/public/creators/thando-visuals");
   assert.equal(page.avatarUrl, "/assets/avatars/thando-mokoena.jpg");
-  assert.equal(page.items.length, 2);
+  assert.equal(page.items.length, 4);
+  assert.ok(page.items.some((item) => item.title === "Kota product shoot"));
   assert.ok(page.items.every((item) => item.caption.includes("AI-generated")));
   const assets = (await thando.get("/api/vault/assets")).assets;
-  assert.equal(assets.length, 2);
+  assert.equal(assets.length, 4);
   assert.ok(assets.every((asset) => asset.filename.endsWith(".jpg")));
   const naledi = client();
   await naledi.demo("demo-naledi");
   const audioPage = await visitor.get("/api/public/creators/naledi-sound");
   assert.equal(audioPage.avatarUrl, "/assets/avatars/naledi-khumalo.jpg");
-  assert.equal(audioPage.items.length, 1);
-  assert.equal((await naledi.get("/api/vault/assets")).assets[0].filename, "studio-session.jpg");
+  assert.equal(audioPage.items.length, 3);
+  assert.ok(audioPage.items.some((item) => item.title === "Audio editing"));
+  assert.ok((await naledi.get("/api/vault/assets")).assets.some((asset) => asset.filename === "studio-session.jpg"));
 });
