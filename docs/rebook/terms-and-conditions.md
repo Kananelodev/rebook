@@ -52,4 +52,4 @@ Export any Vault files you want to keep before asking to close your account. The
 
 ## 9. Changes and your rights
 
-Rebook’s demo features may change. When final terms are published, they will include an effective date and support contact. No provision in this draft removes any rights or remedies that apply under South African law.
+Rebook’s demo features may change. When final terms are published, they will include an effective date and support contact. No provision in these demo terms removes any rights or remedies that apply under South African law.

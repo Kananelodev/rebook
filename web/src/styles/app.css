@@ -494,3 +494,9 @@ a.academy-badge:hover { color: var(--ink); background: color-mix(in srgb, var(--
 .lesson-edit { padding: var(--space-4); border-radius: var(--radius-md); background: var(--paper); }
 .submission-preview { width: 100%; max-width: 360px; border-radius: var(--radius-sm); }
 fieldset.card:disabled { opacity: 0.75; }
+
+
+.signup-methods { align-items: stretch; }
+.signup-google-button { display: grid; justify-items: center; min-height: 40px; }
+.signup-divider { display: flex; align-items: center; gap: 12px; text-align: center; }
+.signup-divider::before, .signup-divider::after { content: ""; flex: 1; border-top: 1px solid var(--linen-line); }

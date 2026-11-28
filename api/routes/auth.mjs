@@ -11,9 +11,10 @@ function cookie(config, token, expiresAt) {
 }
 
 /** The signed-in user as the web app sees them. */
-export function describeMe(actor, hub) {
+export function describeMe(actor, hub, terms) {
   return {
     userId: actor.userId,
+    requiredTermsVersion: terms.requiredFor(actor),
     displayName: actor.displayName,
     avatarUrl: demoAvatarUrl(actor.userId),
     roles: actor.roles,
@@ -22,10 +23,10 @@ export function describeMe(actor, hub) {
   };
 }
 
-export function authRoutes(router, { accounts, config, hub }) {
+export function authRoutes(router, { accounts, config, hub, terms }) {
   const limit = createLimiter();
   const google = config.googleClientId ? new OAuth2Client(config.googleClientId) : null;
-  const withSession = (status, session) => [status, describeMe(session.actor, hub), {
+  const withSession = (status, session) => [status, describeMe(session.actor, hub, terms), {
     "set-cookie": cookie(config, session.token, session.expiresAt),
   }];
 
@@ -79,5 +80,16 @@ export function authRoutes(router, { accounts, config, hub }) {
     return [204, undefined, { "set-cookie": cookie(config) }];
   });
 
-  router.get("/api/auth/me", (ctx) => [200, describeMe(ctx.actor(), hub)]);
+  router.get("/api/auth/me", (ctx) => [200, describeMe(ctx.sessionActor(), hub, terms)]);
+
+  router.post("/api/auth/terms", async (ctx) => {
+    const actor = ctx.sessionActor();
+    const body = await readJson(ctx.request, 1024);
+    const requiredVersion = terms.requiredFor(actor);
+    if (requiredVersion && (body.agreed !== true || body.version !== requiredVersion)) {
+      throw new HttpError("VALIDATION", "Agree to the current Rebook terms to continue.", 422);
+    }
+    if (requiredVersion) terms.accept(actor);
+    return [200, describeMe(actor, hub, terms)];
+  });
 }
