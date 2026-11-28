@@ -14,6 +14,8 @@ import { createTrust } from "./domains/trust/verification.ts";
 import { createLogMessenger } from "./adapters/messaging.ts";
 import { createStudio } from "./domains/studio/studio.ts";
 import { createBookingStore } from "./domains/marketplace/store.ts";
+import { createJobs } from "./domains/marketplace/jobs.ts";
+import { createReviews } from "./domains/marketplace/reviews.ts";
 import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
 import { createRouter, errorStatus, HttpError, parseCookies } from "./http.mjs";
 import { authRoutes, sessionCookieName } from "./routes/auth.mjs";
@@ -23,8 +25,9 @@ import { hubRoutes } from "./routes/hub.mjs";
 import { studioRoutes } from "./routes/studio.mjs";
 import { bookingRoutes } from "./routes/bookings.mjs";
 import { trustRoutes } from "./routes/trust.mjs";
+import { jobRoutes } from "./routes/jobs.mjs";
 
-const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "HttpError"]);
+const knownErrors = new Set(["AccountError", "BookingError", "RedemptionError", "VaultError", "HubError", "StudioError", "TrustError", "JobError", "ReviewError", "HttpError"]);
 
 const staticTypes = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -74,9 +77,11 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
+  const jobs = createJobs(db, bookings, trust);
+  const reviews = createReviews(db);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
@@ -88,6 +93,7 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   studioRoutes(router, services);
   bookingRoutes(router, services);
   trustRoutes(router, services);
+  jobRoutes(router, services);
 
   async function handle(request) {
     const url = new URL(request.url, "http://localhost");

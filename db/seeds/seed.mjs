@@ -11,6 +11,10 @@ import { createDiskStore } from "../../api/adapters/storage.ts";
 import { createAccounts } from "../../api/domains/accounts/accounts.ts";
 import { createVault } from "../../api/domains/vault/vault.ts";
 import { createHub } from "../../api/domains/creators/hub.ts";
+import { createBookingStore } from "../../api/domains/marketplace/store.ts";
+import { createJobs } from "../../api/domains/marketplace/jobs.ts";
+import { createReviews } from "../../api/domains/marketplace/reviews.ts";
+import { acceptBooking, approve, deliver, requestBooking } from "../../api/domains/marketplace/booking.ts";
 
 /** Previous placeholder generator, retained to identify old synthetic demo assets by hash. */
 export function scenePng({ width = 960, height = 640, sky, ground, sun }) {
@@ -133,10 +137,82 @@ function ensureDemoTrust(db) {
   return changed;
 }
 
+/**
+ * Fictional marketplace data for the demo: categories and provinces on the demo
+ * Hubs, one open job from the car wash with Thando's application, and two
+ * finished, reviewed jobs so ratings and track records show. Idempotent.
+ */
+function ensureDemoMarketplace(db, store) {
+  let changed = false;
+  const set = (sql, ...params) => { changed = db.prepare(sql).run(...params).changes > 0 || changed; };
+  set("UPDATE creator_profiles SET category = 'photography', province = 'Gauteng' WHERE user_id = 'demo-thando' AND category = ''");
+  set("UPDATE creator_profiles SET category = 'audio', province = 'KwaZulu-Natal' WHERE user_id = 'demo-naledi' AND category = ''");
+  set("UPDATE services SET category = 'photography' WHERE creator_id = 'demo-thando' AND category = '' AND title LIKE '%photo%'");
+  set("UPDATE services SET category = 'videography' WHERE creator_id = 'demo-thando' AND category = '' AND title LIKE '%video%'");
+  set("UPDATE services SET category = 'audio' WHERE creator_id = 'demo-naledi' AND category = ''");
+
+  const accounts = createAccounts(db);
+  const vault = createVault(db, store);
+  const bookings = createBookingStore(db);
+  const reviews = createReviews(db);
+  const jobs = createJobs(db, bookings, { isIdVerified: () => true, isBusinessVerified: () => true });
+  const actor = (id) => accounts.loadActor(id);
+  const inDays = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+
+  if (!db.prepare("SELECT 1 FROM jobs WHERE business_id = 'demo-dlamini-car-wash'").get()) {
+    const job = jobs.post(actor("demo-dlamini"), {
+      title: "Photos for our new valet bay", category: "photography", province: "Gauteng", location: "Soweto",
+      description: "We've opened a second wash bay with valet service. We need clean before-and-after photos " +
+        "of cars and the team at work, for our Facebook page, WhatsApp status and a poster at the entrance.",
+      budgetCents: 150000, deadline: inDays(21), deliverables: "12 edited photos, 4 of them sized for a poster",
+      usageRights: "Social media, WhatsApp and in-store print, no time limit",
+    });
+    jobs.apply(actor("demo-thando"), job.id, {
+      note: "I shoot at car washes and taxi ranks most weekends, so I know how to keep water off the lens and make " +
+        "foam look good. I can come on a Saturday morning when you're busiest.",
+      quoteCents: 140000,
+    });
+    changed = true;
+  }
+
+  // Two finished jobs (fictional), each approved and reviewed, so the demo shows a real track record.
+  const finished = [
+    { id: "demo-booking-naledi-1", creator: "demo-naledi", client: "demo-lerato", rating: 5,
+      comment: "Naledi turned a noisy kitchen recording into something that sounds like a studio. Fast, clear and kind." },
+    { id: "demo-booking-thando-1", creator: "demo-thando", client: "demo-dlamini", businessId: "demo-dlamini-car-wash", rating: 5,
+      comment: "Our regulars recognised themselves in the photos. Thando arrived early and worked around customers." },
+  ];
+  for (const entry of finished) {
+    if (bookings.get(entry.id)) continue;
+    const service = db.prepare("SELECT * FROM services WHERE creator_id = ? AND published = 1 ORDER BY created_at LIMIT 1").get(entry.creator);
+    if (!service) continue;
+    const creator = actor(entry.creator);
+    const requester = actor(entry.client);
+    let booking = requestBooking({
+      id: entry.id,
+      offer: { id: String(service.id), creatorId: entry.creator, feeCents: Number(service.price_cents), currency: "ZAR",
+        scope: String(service.title), usageRights: String(service.usage_rights) },
+      ...(entry.businessId ? { businessId: entry.businessId } : {}),
+      deadline: inDays(7),
+      requirements: "Sample job for the demo.",
+    }, requester);
+    booking = acceptBooking(booking, creator);
+    const file = vault.save(creator, "delivery-sample.txt", Buffer.from("Fictional sample delivery for the Rebook demo."),
+      { project: String(service.title).slice(0, 120) }, { bookingId: entry.id });
+    booking = deliver(booking, { id: `${entry.id}-delivery`, fileRef: file.id, note: "Final files" }, creator);
+    booking = approve(booking, requester);
+    bookings.save(booking, String(service.id));
+    reviews.leave(requester, booking, { rating: entry.rating, comment: entry.comment });
+    changed = true;
+  }
+  return changed;
+}
+
 export async function seed(db, store) {
   if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) {
     const trustChanged = ensureDemoTrust(db);
-    return (await refreshDemoPhotos(db, store)) || trustChanged;
+    const marketChanged = ensureDemoMarketplace(db, store);
+    return (await refreshDemoPhotos(db, store)) || trustChanged || marketChanged;
   }
   const created = new Date().toISOString();
   transaction(db, () => {
@@ -196,6 +272,7 @@ export async function seed(db, store) {
   });
   hub.setProfilePublished(naledi, true);
   ensureDemoTrust(db);
+  ensureDemoMarketplace(db, store);
   return true;
 }
 

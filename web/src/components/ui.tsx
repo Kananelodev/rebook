@@ -5,7 +5,7 @@ import {
 import { Link } from "react-router";
 import { money, statusLabel, date } from "../lib/format.ts";
 import type { BookingStatus, Terms } from "../lib/types.ts";
-import { AlertIcon, CheckCircleIcon, CheckIcon, CopyIcon, InfoIcon, XIcon } from "./icons.tsx";
+import { AlertIcon, CheckCircleIcon, CheckIcon, CopyIcon, InfoIcon, StarIcon, XIcon } from "./icons.tsx";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -207,6 +207,32 @@ export function BookingStepper({ status }: { status: BookingStatus }) {
         );
       })}
     </ol>
+  );
+}
+
+/** A read-only star rating, e.g. "4.8 ★ (12)". Nothing when there are no reviews yet. */
+export function Rating({ value, count, size = 14 }: { value: number | null | undefined; count?: number; size?: number }) {
+  if (value === null || value === undefined || !count) return null;
+  return (
+    <span className="rating" aria-label={`Rated ${value} out of 5 from ${count} review${count === 1 ? "" : "s"}`}>
+      <StarIcon width={size} height={size} aria-hidden="true" />
+      <span className="strong">{value.toFixed(1)}</span>
+      <span className="subtle">({count})</span>
+    </span>
+  );
+}
+
+/** Five tappable stars for leaving a rating. */
+export function StarInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="star-input" role="radiogroup" aria-label="Rating">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button key={star} type="button" role="radio" aria-checked={value === star} aria-label={`${star} star${star === 1 ? "" : "s"}`}
+          className={star <= value ? "on" : ""} onClick={() => onChange(star)}>
+          <StarIcon width={30} height={30} />
+        </button>
+      ))}
+    </div>
   );
 }
 

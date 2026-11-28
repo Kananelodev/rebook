@@ -213,7 +213,7 @@ test("an individual client books and approves", async (t) => {
   const naledi = client();
   await naledi.demo("demo-naledi");
   await naledi.get(`/api/bookings/${booking.id}`, 403);
-  assert.equal((await thando.get("/api/bookings")).length, 1);
+  assert.equal((await thando.get("/api/bookings")).length, 2); // plus the seeded, finished sample job
 });
 
 test("privacy and permissions are enforced over HTTP", async (t) => {
@@ -226,7 +226,7 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   for (const suffix of ["", "/download", "/preview"]) {
     await naledi.get(`/api/vault/assets/${asset.id}${suffix}`, 404);
   }
-  assert.deepEqual((await naledi.get("/api/vault/assets")).assets.length, 1); // only Naledi's own seeded file
+  assert.deepEqual((await naledi.get("/api/vault/assets")).assets.length, 2); // only Naledi's own seeded photo and sample delivery
   const cashier = client();
   await cashier.demo("demo-cashier");
   await cashier.get("/api/vault/assets", 403);
@@ -237,7 +237,7 @@ test("privacy and permissions are enforced over HTTP", async (t) => {
   const exported = await thando.call("/api/vault/export", { status: 200 });
   assert.match(exported.headers.get("content-disposition"), /^attachment/);
   const archive = exported.data;
-  assert.equal(archive.assets.length, 3);
+  assert.equal(archive.assets.length, 4);
   for (const entry of archive.assets) assert.equal(sha256(Buffer.from(entry.contentBase64, "base64")), entry.sha256);
 
   // CSRF: unsafe requests without the custom header are refused, even with a valid session.
@@ -314,7 +314,7 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   assert.equal(page.avatarUrl, "/assets/avatars/thando-mokoena.jpg");
   assert.equal(page.items.length, 2);
   assert.ok(page.items.every((item) => item.caption.includes("AI-generated")));
-  const assets = (await thando.get("/api/vault/assets")).assets;
+  const assets = (await thando.get("/api/vault/assets")).assets.filter((asset) => !asset.bookingId);
   assert.equal(assets.length, 2);
   assert.ok(assets.every((asset) => asset.filename.endsWith(".jpg")));
   const naledi = client();
@@ -322,7 +322,7 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   const audioPage = await visitor.get("/api/public/creators/naledi-sound");
   assert.equal(audioPage.avatarUrl, "/assets/avatars/naledi-khumalo.jpg");
   assert.equal(audioPage.items.length, 1);
-  assert.equal((await naledi.get("/api/vault/assets")).assets[0].filename, "studio-session.jpg");
+  assert.ok((await naledi.get("/api/vault/assets")).assets.some((asset) => asset.filename === "studio-session.jpg"));
 });
 
 test("Studio drafts are limited per user per hour", async (t) => {
@@ -438,6 +438,77 @@ test("creator review keeps a video private and only a reviewer can unlock publis
   assert.equal((await creator.get("/api/creator-review")).status, "approved");
   await creator.post("/api/hub/publish", { published: true });
   assert.deepEqual((await visitor.get("/api/public/creators/test-creator")).items, []);
+});
+
+test("marketplace: a verified business posts a job, hires an applicant, and reviews the finished work", async (t) => {
+  const { client } = await startApp(t);
+  const visitor = client();
+  const manager = client();
+  await manager.demo("demo-dlamini");
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+
+  const { categories, provinces } = await visitor.get("/api/catalog");
+  assert.ok(categories.some((category) => category.id === "audio"));
+  assert.equal(provinces.length, 9);
+
+  const job = await manager.post("/api/jobs", {
+    title: "Radio jingle for our car wash", category: "audio", province: "KwaZulu-Natal", description: "A 20-second jingle.",
+    budgetCents: 90000, deadline: tomorrow(), deliverables: "One 20s jingle, WAV and MP3", usageRights: "Radio and social, 12 months",
+  }, 201);
+  await naledi.post("/api/jobs", { title: "x" }, 403); // creators can't post jobs
+  await visitor.get("/api/jobs", 401);
+  assert.ok((await naledi.get("/api/jobs?category=audio")).some((entry) => entry.id === job.id));
+  assert.ok(!(await naledi.get("/api/jobs?category=photography")).some((entry) => entry.id === job.id));
+
+  // A new, unverified creator can't apply; verified Naledi can, once.
+  const newcomer = client();
+  await newcomer.post("/api/auth/signup", { email: "new@example.com", password: "a-good-password", displayName: "New", accountType: "creator" }, 201);
+  await newcomer.post(`/api/jobs/${job.id}/applications`, { note: "Hi", quoteCents: 50000 }, 403);
+  const application = await naledi.post(`/api/jobs/${job.id}/applications`, { note: "Jingles are my favourite.", quoteCents: 85000 }, 201);
+  await naledi.post(`/api/jobs/${job.id}/applications`, { note: "Again", quoteCents: 1 }, 409);
+  assert.equal((await naledi.get("/api/applications/mine"))[0].jobTitle, "Radio jingle for our car wash");
+
+  const managerView = await manager.get(`/api/jobs/${job.id}`);
+  assert.equal(managerView.viewerRole, "business");
+  assert.equal(managerView.applications[0].creator.handle, "naledi-sound");
+  assert.equal(managerView.applications[0].creator.idVerified, true);
+  assert.equal(managerView.applications[0].creator.rating, 5); // from the seeded sample job
+  assert.deepEqual((await naledi.get(`/api/jobs/${job.id}`)).applications, []);
+
+  await naledi.post(`/api/applications/${application.id}/hire`, {}, 403);
+  const { bookingId } = await manager.post(`/api/applications/${application.id}/hire`, {}, 201);
+  const path = `/api/bookings/${bookingId}`;
+  const booking = await naledi.get(path);
+  assert.equal(booking.terms.feeCents, 85000);
+  assert.equal(booking.requester.name, "Dlamini Car Wash");
+  await naledi.post(`${path}/accept`);
+  await naledi.upload(`${path}/deliver?filename=jingle.wav`, Buffer.from("jingle"), 200);
+  await manager.post(`${path}/review`, { rating: 5 }, 409); // not approved yet
+  const approved = await manager.post(`${path}/approve`);
+  assert.equal(approved.actions.review, true);
+  const reviewed = await manager.post(`${path}/review`, { rating: 4, comment: "Catchy. Customers hum it." }, 201);
+  assert.equal(reviewed.review.rating, 4);
+  assert.equal(reviewed.actions.review, false);
+  await manager.post(`${path}/review`, { rating: 5 }, 409);
+  assert.equal((await naledi.get(path)).actions.replyToReview, true);
+  const replied = await naledi.post(`${path}/review/reply`, { reply: "Thank you!" });
+  assert.equal(replied.review.reply, "Thank you!");
+
+  const page = await visitor.get("/api/public/creators/naledi-sound");
+  assert.equal(page.reviews.count, 2);
+  assert.equal(page.reviews.average, 4.5);
+  assert.equal(page.category, "audio");
+
+  // Directory filters.
+  const handles = async (query) => (await visitor.get(`/api/public/creators?${query}`)).map((card) => card.handle);
+  assert.deepEqual(await handles("category=audio"), ["naledi-sound"]);
+  assert.deepEqual(await handles("province=Gauteng"), ["thando-visuals"]);
+  assert.deepEqual(await handles("maxPriceCents=60000"), ["thando-visuals"]);
+  assert.deepEqual(await handles("q=naledi"), ["naledi-sound"]);
+  const card = (await visitor.get("/api/public/creators?category=audio"))[0];
+  assert.equal(card.reviewCount, 2);
+  assert.equal(card.completedJobs, 2);
 });
 
 test("an admin can hide reported work without taking down the creator's profile or Vault original", async (t) => {

@@ -7,7 +7,7 @@ import {
 import { creatorEarnings, earningsCsv, requesterPayments, simulatedSettlement } from "../domains/payments/settlement.mjs";
 import { imageType, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
 
-export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, campaigns, trust }) {
+export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, campaigns, trust, reviews }) {
   function load(ctx) {
     const booking = bookings.get(ctx.params.id);
     if (!booking) throw notFound("That booking does not exist.");
@@ -47,6 +47,7 @@ export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, 
           ? { kind: "business", verified: trust.isBusinessVerified(booking.businessId) }
           : { kind: "client", verified: trust.isIdVerified(booking.clientId) },
       },
+      review: reviews.forBooking(booking.id),
       history: booking.history.map((entry) => ({ ...entry, byName: names.get(entry.by) ?? "Someone" })),
       deliverables: booking.deliverables.map((deliverable) => {
         const metadata = vault.metadataUnchecked(deliverable.fileRef);
@@ -74,6 +75,8 @@ export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, 
         deliver: asCreator && (booking.status === "accepted" || booking.status === "changes_requested") && !booking.mentorship,
         approve: isRequester(actor, booking) && booking.status === "delivered",
         requestChanges: isRequester(actor, booking) && booking.status === "delivered",
+        review: isRequester(actor, booking) && booking.status === "approved" && !reviews.forBooking(booking.id),
+        replyToReview: asCreator && Boolean(reviews.forBooking(booking.id)) && !reviews.forBooking(booking.id)?.reply,
       },
     };
   }
@@ -152,6 +155,20 @@ export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, 
       return [200, describe(updated, actor)];
     });
   }
+
+  router.post("/api/bookings/:id/review", async (ctx) => {
+    const actor = ctx.actor();
+    const booking = load(ctx);
+    reviews.leave(actor, booking, await readJson(ctx.request, 4 * 1024));
+    return [201, describe(booking, actor)];
+  });
+  router.post("/api/bookings/:id/review/reply", async (ctx) => {
+    const actor = ctx.actor();
+    const booking = load(ctx);
+    const body = await readJson(ctx.request, 4 * 1024);
+    reviews.reply(actor, booking, body.reply);
+    return [200, describe(booking, actor)];
+  });
 
   /** The creator uploads the work; it is saved to their Vault (fingerprinted) and delivered by its asset id. */
   router.post("/api/bookings/:id/deliver", async (ctx) => {
