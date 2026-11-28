@@ -1,15 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, errorMessage } from "../../lib/api.ts";
-import { useAuth } from "../../lib/auth.tsx";
+import { safeNext, useAuth } from "../../lib/auth.tsx";
 import type { Me, Role } from "../../lib/types.ts";
 import { Button, Field, Notice } from "../../components/ui.tsx";
+import { SignUp } from "./SignUp.tsx";
+import { GoogleButton } from "./GoogleButton.tsx";
 import { Avatar } from "../../components/Avatar.tsx";
-
-/** Only same-site paths are allowed as a post-sign-in destination. */
-export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
-}
 
 const roleLabel: Record<Role, string> = {
   learner: "Learner", creator: "Creator", client: "Client", manager: "Business manager", cashier: "Cashier", admin: "Rebook admin",
@@ -20,6 +17,7 @@ export function SignIn() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
+  const [googleCredential, setGoogleCredential] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -47,6 +45,17 @@ export function SignIn() {
     }
   }
 
+  async function googleSignIn(credential: string) {
+    setError("");
+    try {
+      const result = await api<Me | { needsAccountType: true }>("/auth/google", { method: "POST", json: { credential } });
+      if ("needsAccountType" in result) setGoogleCredential(credential);
+      else setMe(result);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
   async function demo(userId: string) {
     setError("");
     try {
@@ -55,6 +64,8 @@ export function SignIn() {
       setError(errorMessage(failure));
     }
   }
+
+  if (googleCredential) return <SignUp googleCredential={googleCredential} />;
 
   return (
     <div className="container" style={{ maxWidth: 480, padding: "48px 16px" }}>
@@ -65,6 +76,7 @@ export function SignIn() {
         </div>
         <form className="card stack" onSubmit={submit} noValidate>
           {error && <Notice tone="error">{error}</Notice>}
+          {config.googleClientId && <GoogleButton clientId={config.googleClientId} onCredential={googleSignIn} />}
           <Field label="Email">
             <input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>

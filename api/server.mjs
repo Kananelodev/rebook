@@ -18,6 +18,7 @@ import { DemoRedemptions } from "./domains/campaigns/redemption.ts";
 import { createRouter, errorStatus, HttpError, parseCookies } from "./http.mjs";
 import { authRoutes, sessionCookieName } from "./routes/auth.mjs";
 import { vaultRoutes } from "./routes/vault.mjs";
+import { creatorReviewRoutes } from "./routes/creator-review.mjs";
 import { hubRoutes } from "./routes/hub.mjs";
 import { studioRoutes } from "./routes/studio.mjs";
 import { bookingRoutes } from "./routes/bookings.mjs";
@@ -33,8 +34,9 @@ const staticTypes = {
 };
 
 const pageHeaders = {
-  "content-security-policy": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; " +
+  "content-security-policy": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; " +
     "font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
 };
@@ -69,19 +71,20 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const accounts = createAccounts(db, { demoMode: config.demoMode });
   const vault = createVault(db, store);
   const trust = createTrust(db, store, messenger ?? createLogMessenger((line) => log.warn(line)), { demoMode: config.demoMode });
-  const hub = createHub(db, store, vault, trust);
+  const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
-  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, trust };
+  const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust };
 
   const router = createRouter();
   router.get("/api/health", () => [200, { ok: true }]);
-  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled }]);
+  router.get("/api/config", () => [200, { demoMode: config.demoMode, aiEnabled: studio.aiEnabled, ...(config.creatorReviewEnabled ? { creatorReviewEnabled: true } : {}), ...(config.googleClientId ? { googleClientId: config.googleClientId } : {}) }]);
   authRoutes(router, services);
   vaultRoutes(router, services);
   hubRoutes(router, services);
+  creatorReviewRoutes(router, services);
   studioRoutes(router, services);
   bookingRoutes(router, services);
   trustRoutes(router, services);

@@ -26,7 +26,7 @@ export function HubEditor() {
 function Editor() {
   const { data, error, loading, reload, setData } = useApi<HubOwnView>("/hub");
   const [tab, setTab] = useState<Tab>("profile");
-  const { refresh } = useAuth();
+  const { refresh, config } = useAuth();
 
   useEffect(() => {
     // Send creators with a finished profile straight to what's missing.
@@ -56,6 +56,7 @@ function Editor() {
         sub="Your professional page: work and services, not follower counts."
         actions={data.profile?.published && <Link className="btn btn-secondary btn-sm" to={`/c/${data.profile.handle}`}>View public page</Link>}
       />
+      {config.creatorReviewEnabled && <p><Link to="/app/creator-review">Creator Q&A and review status</Link></p>}
       <div className="tabs" role="tablist">
         {tabs.map((entry) => (
           <button key={entry.key} type="button" role="tab" aria-selected={tab === entry.key} onClick={() => setTab(entry.key)}>

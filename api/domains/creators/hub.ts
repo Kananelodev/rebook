@@ -12,7 +12,7 @@ import type { BlobStore } from "../../adapters/storage.ts";
 import { type Actor, requireRole } from "../accounts/accounts.ts";
 import { imageType, type Vault } from "../vault/vault.ts";
 
-type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT";
+type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT" | "FORBIDDEN";
 
 export class HubError extends Error {
   readonly code: ErrorCode;
@@ -157,12 +157,22 @@ export interface HubTrust {
 /** Without a trust service (unit tests, scripts) every creator counts as verified. */
 const openTrust: HubTrust = { isIdVerified: () => true };
 
-export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust) {
+export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust, { reviewEnabled = false } = {}) {
   const isIdVerified = (userId: string) => trust.isIdVerified(userId);
+  /** Creator review (when enabled): a reviewer has approved this creator's work before anything goes public. */
+  function requirePublishingReview(actor: Actor) {
+    if (!reviewEnabled || db.prepare("SELECT is_demo FROM users WHERE id = ?").get(actor.userId)?.is_demo) return;
+    if (!db.prepare("SELECT 1 FROM creator_reviews WHERE creator_id = ? AND status = 'approved'").get(actor.userId)) {
+      throw new HubError("FORBIDDEN", "Complete creator review before publishing.");
+    }
+  }
+
+  /** Services are bookable, so they need both: an ID-verified person and an approved creator review. */
   function requirePublishable(actor: Actor) {
     if (!isIdVerified(actor.userId)) {
       throw new HubError("VALIDATION", "Verify your ID before publishing services, so clients know who they're booking.");
     }
+    requirePublishingReview(actor);
   }
 
   function profileRow(userId: string) {
@@ -269,6 +279,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
     setProfilePublished(actor: Actor, published: unknown, now = new Date()): Profile {
       const row = requireProfile(actor);
       const value = bool(published, "the profile is public");
+      if (value) requirePublishingReview(actor);
       if (value && !String(row.discipline).trim()) {
         throw new HubError("VALIDATION", "Add your discipline before publishing.");
       }
@@ -290,7 +301,10 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       if (!contentType) throw new HubError("VALIDATION", "Portfolio items must be PNG, JPEG, WebP or GIF images.");
       const id = randomUUID();
       const position = Number(db.prepare("SELECT COUNT(*) AS n FROM portfolio_items WHERE creator_id = ?").get(actor.userId)!.n);
-      if (publish) await publishCopy(actor, id, vaultAssetId);
+      if (publish) {
+        requirePublishingReview(actor);
+        await publishCopy(actor, id, vaultAssetId);
+      }
       db.prepare(`INSERT INTO portfolio_items (id, creator_id, vault_asset_id, title, caption, content_type,
         published, permission_confirmed_at, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, vaultAssetId, title, caption, contentType, publish ? 1 : 0,
@@ -311,6 +325,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       if (permissionConfirmed !== true) {
         throw new HubError("VALIDATION", "Confirm you have permission to publish this work.");
       }
+      requirePublishingReview(actor);
       await publishCopy(actor, id, String(row.vault_asset_id));
       db.prepare("UPDATE portfolio_items SET published = 1, permission_confirmed_at = ? WHERE id = ?")
         .run(now.toISOString(), id);

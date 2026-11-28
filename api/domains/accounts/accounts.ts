@@ -145,35 +145,49 @@ export function createAccounts(db: Db, { demoMode = false } = {}) {
     return { token, expiresAt, actor: loadActor(userId)! };
   }
 
+  function register(input: Omit<SignUpInput, "password">, passwordHash: string | null, now: number, googleSubject?: string): Session {
+    const email = cleanEmail(input.email);
+    const displayName = cleanText(input.displayName, "name", 80);
+    const accountType = input.accountType;
+    if (accountType !== "creator" && accountType !== "business" && accountType !== "client") {
+      throw new AccountError("VALIDATION", "Choose creator, business or client.");
+    }
+    const businessName = accountType === "business" ? cleanText(input.businessName, "business name", 120) : "";
+    if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
+      throw new AccountError("CONFLICT", "An account with that email already exists. Sign in instead.");
+    }
+    const userId = randomUUID();
+    const roles: Role[] = accountType === "creator" ? ["creator"]
+      : accountType === "business" ? ["manager"] : ["client"];
+    const createdAt = new Date(now).toISOString();
+    transaction(db, () => {
+      db.prepare(`INSERT INTO users (id, email, password_hash, display_name, roles, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)`).run(userId, email, passwordHash, displayName, JSON.stringify(roles), createdAt);
+      if (googleSubject) db.prepare("INSERT INTO google_identities (subject, user_id) VALUES (?, ?)").run(googleSubject, userId);
+      if (accountType === "business") {
+        const businessId = randomUUID();
+        db.prepare("INSERT INTO businesses (id, name, created_at) VALUES (?, ?, ?)").run(businessId, businessName, createdAt);
+        db.prepare("INSERT INTO memberships (user_id, business_id, role) VALUES (?, ?, 'manager')").run(userId, businessId);
+      }
+    });
+    return startSession(userId, now);
+  }
+
   return {
     loadActor,
 
     signUp(input: SignUpInput, now = Date.now()): Session {
-      const email = cleanEmail(input.email);
-      const password = checkPassword(input.password);
-      const displayName = cleanText(input.displayName, "name", 80);
-      const accountType = input.accountType;
-      if (accountType !== "creator" && accountType !== "business" && accountType !== "client") {
-        throw new AccountError("VALIDATION", "Choose creator, business or client.");
+      return register(input, hashPassword(checkPassword(input.password)), now);
+    },
+
+    signInWithGoogle(identity: { subject: string; email: string; name: string }, accountType?: unknown, businessName?: unknown, now = Date.now()): Session | undefined {
+      const linked = db.prepare("SELECT user_id FROM google_identities WHERE subject = ?").get(identity.subject);
+      if (linked) return startSession(String(linked.user_id), now);
+      if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(cleanEmail(identity.email))) {
+        throw new AccountError("CONFLICT", "That email already has a Rebook account. Sign in with your existing method.");
       }
-      const businessName = accountType === "business" ? cleanText(input.businessName, "business name", 120) : "";
-      if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
-        throw new AccountError("CONFLICT", "An account with that email already exists. Sign in instead.");
-      }
-      const userId = randomUUID();
-      const roles: Role[] = accountType === "creator" ? ["creator"]
-        : accountType === "business" ? ["manager"] : ["client"];
-      const createdAt = new Date(now).toISOString();
-      transaction(db, () => {
-        db.prepare(`INSERT INTO users (id, email, password_hash, display_name, roles, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)`).run(userId, email, hashPassword(password), displayName, JSON.stringify(roles), createdAt);
-        if (accountType === "business") {
-          const businessId = randomUUID();
-          db.prepare("INSERT INTO businesses (id, name, created_at) VALUES (?, ?, ?)").run(businessId, businessName, createdAt);
-          db.prepare("INSERT INTO memberships (user_id, business_id, role) VALUES (?, ?, 'manager')").run(userId, businessId);
-        }
-      });
-      return startSession(userId, now);
+      if (accountType === undefined) return undefined;
+      return register({ email: identity.email, displayName: identity.name, accountType, businessName }, null, now, identity.subject);
     },
 
     signIn(emailInput: unknown, password: unknown, now = Date.now()): Session {

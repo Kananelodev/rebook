@@ -1,5 +1,6 @@
+import { OAuth2Client } from "google-auth-library";
 import { demoAvatarUrl } from "../domains/accounts/demo-avatars.ts";
-import { createLimiter, readJson } from "../http.mjs";
+import { createLimiter, HttpError, readJson } from "../http.mjs";
 
 export const sessionCookieName = "rb_session";
 
@@ -23,6 +24,7 @@ export function describeMe(actor, hub) {
 
 export function authRoutes(router, { accounts, config, hub }) {
   const limit = createLimiter();
+  const google = config.googleClientId ? new OAuth2Client(config.googleClientId) : null;
   const withSession = (status, session) => [status, describeMe(session.actor, hub), {
     "set-cookie": cookie(config, session.token, session.expiresAt),
   }];
@@ -38,6 +40,31 @@ export function authRoutes(router, { accounts, config, hub }) {
     limit(`signin:${ctx.ip}`);
     limit(`signin:${String(body.email ?? "").toLowerCase()}`);
     return withSession(200, accounts.signIn(body.email, body.password));
+  });
+
+  router.post("/api/auth/google", async (ctx) => {
+    if (!google) throw new HttpError("NOT_FOUND", "Google sign-in is unavailable.", 404);
+    limit(`google:${ctx.ip}`);
+    const body = await readJson(ctx.request, 16 * 1024);
+    if (typeof body.credential !== "string" || !body.credential) {
+      throw new HttpError("VALIDATION", "Google did not provide a sign-in credential.", 422);
+    }
+    let identity;
+    try {
+      const ticket = await google.verifyIdToken({ idToken: body.credential, audience: config.googleClientId });
+      identity = ticket.getPayload();
+    } catch {
+      throw new HttpError("UNAUTHENTICATED", "Google sign-in could not be verified. Please try again.", 401);
+    }
+    if (!identity?.sub || !identity.email || !identity.email_verified) {
+      throw new HttpError("UNAUTHENTICATED", "Use a Google account with a verified email.", 401);
+    }
+    const session = accounts.signInWithGoogle(
+      { subject: identity.sub, email: identity.email, name: (identity.name?.trim() || identity.email.split("@")[0]).slice(0, 80) },
+      body.accountType,
+      body.businessName,
+    );
+    return session ? withSession(200, session) : [200, { needsAccountType: true }];
   });
 
   router.get("/api/auth/demo-profiles", () => [200, accounts.listDemoProfiles().map((profile) => ({ ...profile, avatarUrl: demoAvatarUrl(profile.userId) }))]);
