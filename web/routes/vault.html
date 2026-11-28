@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creator Vault</title>
+  <link rel="stylesheet" href="/web/components/styles.css">
+  <script type="module" src="/web/features/vault/vault.js"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="bar">
+      <a class="brand" href="/">Rebook</a>
+      <span class="who"><span id="who"></span> · <button type="button" id="sign-out">Sign out</button></span>
+    </header>
+
+    <h1>Creator Vault</h1>
+    <p class="lead">A private, portable archive of your original work. Only you can see these files.</p>
+    <p class="notice" id="notice">The SHA-256 fingerprint shows whether a file has changed since upload. It does not prove copyright ownership or authorship.</p>
+
+    <section class="card" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">Upload an original</h2>
+      <form id="upload">
+        <label for="file">File <span class="optional">(up to 5 MiB)</span></label>
+        <input type="file" id="file" name="file" required>
+        <div class="row">
+          <div>
+            <label for="project">Project <span class="optional">(optional)</span></label>
+            <input type="text" id="project" name="project" maxlength="120" placeholder="Car-wash shoot">
+          </div>
+          <div>
+            <label for="version">Version <span class="optional">(optional)</span></label>
+            <input type="text" id="version" name="version" maxlength="120" placeholder="v1">
+          </div>
+        </div>
+        <label for="publicationUrl">Where it was published <span class="optional">(optional link)</span></label>
+        <input type="url" id="publicationUrl" name="publicationUrl" maxlength="512" placeholder="https://…">
+        <div class="actions"><button type="submit" class="primary" id="upload-button">Upload to Vault</button></div>
+        <p class="status" id="upload-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="assets-heading">
+      <h2 id="assets-heading">Your originals</h2>
+      <ul class="assets" id="assets"><li class="empty">Loading…</li></ul>
+      <div class="actions">
+        <button type="button" id="export">Export my archive</button>
+      </div>
+      <p class="status" id="list-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="verify-heading">
+      <h2 id="verify-heading">Check a file against your Vault</h2>
+      <p class="meta">Pick a copy of a file. Its fingerprint is calculated on this device and compared with your Vault records.</p>
+      <label for="verify-file">File to check</label>
+      <input type="file" id="verify-file">
+      <p class="status" id="verify-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

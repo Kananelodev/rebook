@@ -58,6 +58,7 @@ export interface Deliverable {
   readonly fileRef: string;
   readonly note?: string;
   readonly submittedAt: string;
+  readonly mentorApproval?: MentorApproval;
 }
 
 export interface HistoryEntry {
@@ -68,6 +69,17 @@ export interface HistoryEntry {
   readonly note?: string;
 }
 
+interface MentorApproval {
+  readonly by: string;
+  readonly at: string;
+}
+
+interface Mentorship {
+  readonly mentorId: string;
+  readonly planApproval?: MentorApproval;
+  readonly workApproval?: MentorApproval & { readonly fileRef: string };
+}
+
 export interface Booking {
   readonly id: string;
   readonly offerId: string;
@@ -75,6 +87,7 @@ export interface Booking {
   readonly creatorId: string;
   readonly businessId: string;
   readonly status: BookingStatus;
+  readonly mentorship?: Mentorship;
   readonly terms: BookingTerms;
   readonly deliverables: ReadonlyArray<Deliverable>;
   readonly history: ReadonlyArray<HistoryEntry>;
@@ -186,6 +199,8 @@ export interface RequestBookingInput {
   offer: OfferRef;
   brief: BriefRef;
   deadline: string;
+  /** Optional mentor assigned by the server for a mentored booking. */
+  mentorId?: string;
 }
 
 /** Manager books a creator's offer against an approved brief. */
@@ -194,7 +209,7 @@ export function requestBooking(
   actor: Actor,
   now: Date = new Date(),
 ): Booking {
-  const { offer, brief } = input;
+  const { offer, brief, mentorId } = input;
   if (!isManagerOf(actor, brief.businessId)) {
     throw new BookingError("FORBIDDEN", "Only a manager of the brief's business can book.");
   }
@@ -203,6 +218,10 @@ export function requestBooking(
   }
   if (offer.creatorId === actor.userId) {
     throw new BookingError("VALIDATION", "A creator cannot book their own offer.");
+  }
+  if (mentorId !== undefined &&
+      (!mentorId.trim() || mentorId === offer.creatorId || mentorId === actor.userId)) {
+    throw new BookingError("VALIDATION", "Assign a different account as mentor.");
   }
   const terms = validateTerms(
     {
@@ -221,6 +240,7 @@ export function requestBooking(
     creatorId: offer.creatorId,
     businessId: brief.businessId,
     status: "requested",
+    ...(mentorId === undefined ? {} : { mentorship: { mentorId } }),
     terms,
     deliverables: [],
     history: [{ from: null, to: "requested", by: actor.userId, at: now.toISOString() }],
@@ -251,6 +271,51 @@ export function acceptBooking(booking: Booking, actor: Actor, now: Date = new Da
   return transition(booking, "accepted", actor, now);
 }
 
+function assignedMentorship(booking: Booking, actor: Actor): Mentorship {
+  if (!booking.mentorship || booking.mentorship.mentorId !== actor.userId ||
+      isParty(actor, booking)) {
+    throw new BookingError("FORBIDDEN", "Only the assigned mentor can review this work.");
+  }
+  return booking.mentorship;
+}
+
+export function approveShootPlan(
+  booking: Booking,
+  actor: Actor,
+  now: Date = new Date(),
+): Booking {
+  const mentorship = assignedMentorship(booking, actor);
+  if (booking.status !== "accepted") {
+    throw new BookingError("INVALID_TRANSITION", "Accept the booking before reviewing the shoot plan.");
+  }
+  if (mentorship.planApproval) return booking;
+  return {
+    ...booking,
+    mentorship: { ...mentorship, planApproval: { by: actor.userId, at: now.toISOString() } },
+  };
+}
+
+export function approveWorkForDelivery(
+  booking: Booking,
+  fileRef: string,
+  actor: Actor,
+  now: Date = new Date(),
+): Booking {
+  const mentorship = assignedMentorship(booking, actor);
+  if (!mentorship.planApproval ||
+      (booking.status !== "accepted" && booking.status !== "changes_requested")) {
+    throw new BookingError("INVALID_TRANSITION", "Complete the shoot plan review before reviewing work.");
+  }
+  if (!fileRef.trim()) throw new BookingError("VALIDATION", "A reviewed file is required.");
+  return {
+    ...booking,
+    mentorship: {
+      ...mentorship,
+      workApproval: { by: actor.userId, at: now.toISOString(), fileRef },
+    },
+  };
+}
+
 export interface DeliverInput {
   id: string;
   fileRef: string;
@@ -270,10 +335,20 @@ export function deliver(
   if (!input.fileRef.trim()) {
     throw new BookingError("VALIDATION", "A deliverable file is required.");
   }
+  if (booking.mentorship &&
+      (!booking.mentorship.planApproval || booking.mentorship.workApproval?.fileRef !== input.fileRef)) {
+    throw new BookingError("INVALID_TRANSITION", "The mentor must review this file before delivery.");
+  }
   const deliverable: Deliverable = {
     id: input.id,
     fileRef: input.fileRef,
     submittedAt: now.toISOString(),
+    ...(booking.mentorship?.workApproval ? {
+      mentorApproval: {
+        by: booking.mentorship.workApproval.by,
+        at: booking.mentorship.workApproval.at,
+      },
+    } : {}),
     ...(input.note ? { note: input.note } : {}),
   };
   return transition(booking, "delivered", actor, now, {
@@ -302,7 +377,10 @@ export function requestChanges(
   if (!note.trim()) {
     throw new BookingError("VALIDATION", "Say what needs to change.");
   }
-  return transition(booking, "changes_requested", actor, now, {}, note.trim());
+  const revised = transition(booking, "changes_requested", actor, now, {}, note.trim());
+  if (!revised.mentorship) return revised;
+  const { mentorId, planApproval } = revised.mentorship;
+  return { ...revised, mentorship: { mentorId, planApproval } };
 }
 
 // ---------------------------------------------------------------------------
@@ -312,6 +390,7 @@ export interface TermsView {
   bookingId: string;
   status: BookingStatus;
   locked: boolean;
+  mentorId?: string;
   terms: BookingTerms;
 }
 
@@ -328,5 +407,6 @@ export function viewTerms(booking: Booking, actor: Actor): TermsView {
     status: booking.status,
     locked: booking.status !== "requested",
     terms: booking.terms,
+    ...(booking.mentorship ? { mentorId: booking.mentorship.mentorId } : {}),
   };
 }
