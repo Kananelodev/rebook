@@ -13,5 +13,8 @@
     "@types/node": "^24.19.4",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "sharp": "^0.35.5"
   }
 }

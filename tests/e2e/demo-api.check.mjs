@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
+import sharp from "sharp";
 import { createDemoServer } from "../../api/routes/demo-server.mjs";
 
 test("the mentored car-wash booking leads to one counted purchase", async (t) => {
@@ -258,4 +259,69 @@ test("the demo server serves the web pages and nothing outside web/", async (t) 
   ]) {
     assert.equal((await fetch(origin + path)).status, 404, path);
   }
+});
+
+test("Creator Hub publishes an expressly permitted copy of an owner's image", async (t) => {
+  const server = createDemoServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/demo`;
+
+  async function signIn(userId) {
+    const response = await fetch(base + "/sessions", {
+      method: "POST", body: JSON.stringify({ userId }),
+    });
+    assert.equal(response.status, 201);
+    return `Bearer ${(await response.json()).token}`;
+  }
+
+  const owner = await signIn("demo-thando");
+  const stranger = await signIn("demo-naledi");
+  const png = await sharp({
+    create: { width: 640, height: 360, channels: 3, background: "#103c32" },
+  }).png().toBuffer();
+  const uploaded = await fetch(base + "/vault/assets?filename=sample.png", {
+    method: "POST", headers: { authorization: owner, "content-type": "application/octet-stream" }, body: png,
+  });
+  assert.equal(uploaded.status, 201);
+  const asset = await uploaded.json();
+  const input = {
+    assetId: asset.id, headline: "Photographer", location: "Johannesburg",
+    title: "Car-wash photos", description: "A sample campaign.",
+    service: "Five edited photos", priceRand: 500, publishPermission: true,
+  };
+  const submit = (method, authorization, body) => fetch(base + "/portfolio", {
+    method, headers: { authorization, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const publicPath = base + "/creators/thando";
+  assert.equal((await submit("PUT", owner, { ...input, publishPermission: false })).status, 422);
+  assert.equal((await submit("PUT", stranger, input)).status, 404);
+  const preview = await submit("POST", owner, input);
+  assert.equal(preview.status, 200, await preview.clone().text());
+  const privateProfile = await preview.json();
+  assert.match(privateProfile.imageUrl, /^data:image\/jpeg;base64,/);
+  assert.equal((await fetch(publicPath)).status, 404);
+
+  const published = await submit("PUT", owner, input);
+  assert.equal(published.status, 200);
+  const { imageUrl, ...profile } = await published.json();
+  const publicResponse = await fetch(publicPath);
+  assert.deepEqual(await publicResponse.json(), { ...profile, imageUrl });
+  assert.deepEqual(profile, (({ imageUrl: _, ...details }) => details)(privateProfile));
+  assert.equal(profile.priceRand, 500);
+  assert.equal(Object.hasOwn(profile, "assetId"), false);
+
+  const derivative = await fetch(new URL(imageUrl, base));
+  assert.equal(derivative.headers.get("content-type"), "image/jpeg");
+  const copy = Buffer.from(await derivative.arrayBuffer());
+  assert.deepEqual(copy.subarray(0, 2), Buffer.from([255, 216]));
+  assert.notDeepEqual(copy, png);
+  assert.equal((await sharp(copy).metadata()).width, 480);
+  assert.equal((await submit("DELETE", owner)).status, 204);
+  assert.equal((await fetch(publicPath)).status, 404);
+  assert.equal((await fetch(new URL(imageUrl, base))).status, 404);
+  const retained = await fetch(base + `/vault/assets/${asset.id}/download`, { headers: { authorization: owner } });
+  assert.deepEqual(Buffer.from(await retained.arrayBuffer()), png);
 });
