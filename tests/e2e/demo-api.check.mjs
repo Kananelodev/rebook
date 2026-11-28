@@ -319,8 +319,43 @@ test("Creator Hub publishes an expressly permitted copy of an owner's image", as
   assert.deepEqual(copy.subarray(0, 2), Buffer.from([255, 216]));
   assert.notDeepEqual(copy, png);
   assert.equal((await sharp(copy).metadata()).width, 480);
+  const [client, otherClient, manager] = await Promise.all(
+    ["demo-client", "demo-other-client", "demo-dlamini"].map(signIn),
+  );
+  const deadline = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const clientRequest = { creatorSlug: "thando", deadline, usageRights: "Personal portfolio" };
+  const book = (authorization) => fetch(base + "/client/bookings", {
+    method: "POST", headers: { authorization }, body: JSON.stringify(clientRequest),
+  });
+  assert.equal((await book(manager)).status, 403);
+  const bookingResponse = await book(client);
+  assert.equal(bookingResponse.status, 201);
+  const booking = await bookingResponse.json();
+  assert.equal(booking.businessId, null);
+  assert.equal(booking.terms.feeCents, 50000);
+  assert.equal(booking.terms.scope, "Five edited photos");
+  assert.equal(booking.creatorId, "demo-thando");
+  const bookingPath = base + `/bookings/${booking.id}`;
+  const action = (path, authorization, body) => fetch(bookingPath + path, {
+    method: "POST", headers: { authorization }, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  assert.equal((await fetch(bookingPath, { headers: { authorization: otherClient } })).status, 403);
+  assert.equal((await fetch(bookingPath, { headers: { authorization: client } })).status, 200);
+  assert.equal((await action("/accept", client)).status, 403);
+  assert.equal((await action("/accept", owner)).status, 200);
+  assert.equal((await action("/deliver", owner, { fileRef: "client/delivery-v1" })).status, 200);
+  assert.equal((await action("/approve", otherClient)).status, 403);
+  assert.equal((await action("/approve", manager)).status, 403);
+  assert.equal((await action("/approve", client)).status, 200);
+  assert.equal((await action("/campaign", client)).status, 403);
+  assert.equal((await fetch(bookingPath + "/settlement", { headers: { authorization: otherClient } })).status, 403);
+  const charge = await fetch(bookingPath + "/settlement", { headers: { authorization: client } });
+  assert.deepEqual(await charge.json(), {
+    status: "simulated", currency: "ZAR", agreedFeeCents: 50000, simulatedChargeCents: 55000,
+  });
   assert.equal((await submit("DELETE", owner)).status, 204);
   assert.equal((await fetch(publicPath)).status, 404);
+  assert.equal((await book(client)).status, 404);
   assert.equal((await fetch(new URL(imageUrl, base))).status, 404);
   const retained = await fetch(base + `/vault/assets/${asset.id}/download`, { headers: { authorization: owner } });
   assert.deepEqual(Buffer.from(await retained.arrayBuffer()), png);

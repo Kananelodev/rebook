@@ -7,7 +7,7 @@ import {
   AccountError, createDemoAccounts, requireBusinessRole, requireRole,
 } from "../domains/accounts/demo-accounts.ts";
 import {
-  BookingError, requestBooking, acceptBooking, approveShootPlan,
+  BookingError, requestBooking, requestClientBooking, isBuyerOf, acceptBooking, approveShootPlan,
   approveWorkForDelivery, deliver, approve, requestChanges, viewTerms,
 } from "../domains/marketplace/booking.ts";
 import { creatorEarnings, earningsCsv, simulatedSettlement } from "../domains/payments/settlement.mjs";
@@ -247,6 +247,29 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
       if (method === "POST" && approval) return [200, studio.approve(signedIn, id)];
     }
 
+    if (method === "POST" && path === "/demo/client/bookings") {
+      const signedIn = actor();
+      requireRole(signedIn, "client");
+      const { creatorSlug, deadline, usageRights } = await readFields(request, {
+        creatorSlug: "string", deadline: "string", usageRights: "string",
+      });
+      const published = portfolios.getPublic(creatorSlug);
+      if (!published) return [404, { code: "NOT_FOUND" }];
+      const booking = requestClientBooking({
+        id: randomUUID(), deadline,
+        offer: {
+          id: `portfolio-service-${published.creatorId}`,
+          creatorId: published.creatorId,
+          feeCents: published.profile.priceRand * 100,
+          currency: "ZAR",
+          scope: published.profile.service,
+          usageRights: usageRights.trim(),
+        },
+      }, signedIn);
+      bookings.set(booking.id, booking);
+      return [201, booking];
+    }
+
     if (method === "POST" && path === "/demo/bookings") {
       const signedIn = actor();
       const { deadline, briefId } = await readFields(request, { deadline: "string" });
@@ -268,7 +291,9 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
       if (method === "GET" && !action) return [200, viewTerms(bookings.get(id), signedIn)];
       if (method === "GET" && action === "settlement") {
         const booking = bookings.get(id);
-        requireBusinessRole(signedIn, booking.businessId, "manager");
+        if (!isBuyerOf(signedIn, booking)) {
+          throw new BookingError("FORBIDDEN", "Only the booking buyer can view its settlement.");
+        }
         const settlement = simulatedSettlement(booking, purchases.get(id)?.values());
         if (!settlement) {
           throw new BookingError("INVALID_TRANSITION", "Settlement is available after approval.");
@@ -291,6 +316,9 @@ export function createDemoServer({ studioGenerator = configuredStudioGenerator()
       }
       if (method === "POST" && action === "campaign") {
         const booking = bookings.get(id);
+        if (booking.businessId === null) {
+          throw new BookingError("FORBIDDEN", "Campaigns require a business booking.");
+        }
         requireBusinessRole(signedIn, booking.businessId, "manager");
         if (booking.status !== "approved") {
           throw new BookingError("INVALID_TRANSITION", "The business must approve the booking first.");
