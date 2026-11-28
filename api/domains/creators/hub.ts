@@ -458,6 +458,13 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
         links: profile.links,
         completedJobs,
         reviews: reviews.summary(String(row.user_id)),
+        // Academy badges: courses passed (practical task approved by the instructor).
+        badges: db.prepare(`SELECT c.id, c.title, u.display_name AS instructor_name, s.reviewed_at FROM submissions s
+          JOIN courses c ON c.id = s.course_id JOIN users u ON u.id = c.instructor_id
+          WHERE s.learner_id = ? AND s.status = 'passed' AND c.status = 'published' ORDER BY s.reviewed_at DESC`)
+          .all(String(row.user_id)).map((badge) => ({
+            courseId: String(badge.id), title: String(badge.title), instructorName: String(badge.instructor_name), earnedAt: String(badge.reviewed_at),
+          })),
         items,
         services,
       };
@@ -488,7 +495,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
             ORDER BY position, created_at LIMIT 1) AS cover_id,
           (SELECT COUNT(*) FROM bookings k WHERE k.creator_id = p.user_id AND k.status = 'approved') AS completed_jobs,
           (SELECT AVG(rating) FROM reviews r WHERE r.creator_id = p.user_id) AS rating,
-          (SELECT COUNT(*) FROM reviews r WHERE r.creator_id = p.user_id) AS review_count
+          (SELECT COUNT(*) FROM reviews r WHERE r.creator_id = p.user_id) AS review_count,
+          (SELECT COUNT(*) FROM submissions a JOIN courses c ON c.id = a.course_id
+            WHERE a.learner_id = p.user_id AND a.status = 'passed' AND c.status = 'published') AS academy_badges
         FROM creator_profiles p WHERE p.published = 1
           AND (lower(p.display_name) LIKE ? OR lower(p.discipline) LIKE ? OR lower(p.location) LIKE ?)
         LIMIT 500`).all(term, term, term);
@@ -507,12 +516,14 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
         completedJobs: Number(row.completed_jobs),
         rating: row.rating === null ? null : Math.round(Number(row.rating) * 10) / 10,
         reviewCount: Number(row.review_count),
+        academyBadges: Number(row.academy_badges),
         updatedAt: String(row.updated_at),
       }));
       type Card = (typeof cards)[number];
       if (isCategory(f.category)) cards = cards.filter((card) => card.categories.includes(f.category as string));
       if (isProvince(f.province)) cards = cards.filter((card) => card.province === f.province);
       if (f.verified === true || f.verified === "1" || f.verified === "true") cards = cards.filter((card) => card.idVerified);
+      if (f.academy === "1" || f.academy === true) cards = cards.filter((card) => card.academyBadges > 0);
       const maxPrice = Number(f.maxPriceCents);
       if (Number.isFinite(maxPrice) && maxPrice > 0) {
         cards = cards.filter((card) => card.fromPriceCents !== null && card.fromPriceCents <= maxPrice);

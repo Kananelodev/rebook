@@ -15,6 +15,7 @@ import { createBookingStore } from "../../api/domains/marketplace/store.ts";
 import { createJobs } from "../../api/domains/marketplace/jobs.ts";
 import { createReviews } from "../../api/domains/marketplace/reviews.ts";
 import { acceptBooking, approve, deliver, requestBooking } from "../../api/domains/marketplace/booking.ts";
+import { createAcademy } from "../../api/domains/academy/academy.ts";
 
 /** Previous placeholder generator, retained to identify old synthetic demo assets by hash. */
 export function scenePng({ width = 960, height = 640, sky, ground, sun }) {
@@ -208,11 +209,111 @@ function ensureDemoMarketplace(db, store) {
   return changed;
 }
 
+
+/** Free sample courses (fictional instructors), with lesson text a learner can actually use. */
+const demoCourses = [
+  {
+    id: "demo-course-phone-product", instructor: "demo-thando",
+    title: "Product photos with your phone", category: "photography", level: "beginner",
+    summary: "Shoot clean, bright product photos for a small business using only a phone, a window and things you already have at home.",
+    taskTitle: "Photograph three products",
+    taskBrief: "Choose three products from a local shop or your home. Shoot each one on a plain background next to a window, " +
+      "using the steps from the lessons. Submit your three best photos together in one image or a zip file.",
+    rubric: ["Soft, even light with no harsh shadows", "Sharp focus on the product", "Plain, uncluttered background", "Straight horizon and a tidy crop"],
+    lessons: [
+      ["Find your light", "The biggest difference between a snapshot and a product photo is light, and the best light is free: a window. " +
+        "Put your table side-on to a window, not facing it, so the light falls across the product and shows its shape. " +
+        "Avoid direct sun; if the sun shines straight in, hang a thin white curtain or baking paper over the glass to soften it. " +
+        "Switch off the room lights, because mixing warm bulbs with daylight makes colours look muddy. Mid-morning and mid-afternoon usually give the softest light."],
+      ["Clean backgrounds for next to nothing", "Clients want the product to be the only thing you notice. A white sheet, an A2 piece of card or a " +
+        "clean wall all work. Curve the card from the table up the wall behind the product (a 'sweep') so there is no line where the table ends. " +
+        "Put a second piece of white card on the side away from the window to bounce light back into the shadows. " +
+        "Wipe the product, remove price stickers and check for dust: it shows more in a photo than in real life."],
+      ["Steady, sharp, straight", "Most blurry phone photos are camera shake, not a bad camera. Lean the phone against a stack of books or use a cheap tripod, " +
+        "and use the 3-second timer so your finger doesn't move the phone. Tap the screen on the product to focus, then slide the exposure " +
+        "down a little if the white background looks grey-blown. Turn on the grid in your camera settings and keep the horizon level. " +
+        "Don't use digital zoom: move closer instead."],
+      ["Edit and deliver like a pro", "Keep edits light: straighten, crop, lift the brightness a touch and make whites white. " +
+        "Free apps like Snapseed are enough. Crop a square version for Instagram and WhatsApp catalogues, and a tall 4:5 version for feeds. " +
+        "Name files clearly (shop-product-01.jpg) and deliver them in one folder. Always keep your originals in your Rebook Vault, " +
+        "so you have proof of your work if anyone copies it."],
+    ],
+  },
+  {
+    id: "demo-course-podcast-audio", instructor: "demo-naledi",
+    title: "Podcast audio basics", category: "audio", level: "beginner",
+    summary: "Record clear voices in an ordinary room, then clean, level and export an episode that sounds professional on any phone.",
+    taskTitle: "Record and edit a 2-minute intro",
+    taskBrief: "Record a 2-minute introduction for a podcast (yours or an imaginary one) in a room at home. Edit it using the steps " +
+      "from the lessons and submit the finished MP3, plus a short note on what you changed.",
+    rubric: ["Clear voice with little room echo", "Even volume from start to end", "No clicks, long silences or background hum", "Clean start and end"],
+    lessons: [
+      ["Your room is your studio", "Echo ruins more podcasts than cheap microphones. Record in the softest room you have: a bedroom with a bed, " +
+        "curtains and a carpet beats an empty lounge. Hang a duvet behind you, sit facing into the room, and switch off fridges and fans. " +
+        "Clap once: if you hear a ring afterwards, add more soft things."],
+      ["Mic technique", "Keep the microphone a hand-width (about 15 cm) from your mouth and slightly to the side, so 'p' and 'b' sounds don't pop. " +
+        "Keep that distance the whole time; moving closer and further away makes your volume jump. Record a 10-second test, listen on headphones, " +
+        "and set the level so your loudest laugh doesn't hit the top of the meter. A phone with earphones that have a mic is a fine start."],
+      ["Clean and level", "In a free editor like Audacity: cut the mistakes and long pauses, then use noise reduction lightly (too much makes voices " +
+        "sound underwater). Apply a gentle compressor so quiet and loud parts sit closer together, then normalise. " +
+        "Aim for about -16 LUFS for podcasts; Audacity's Loudness Normalization can do this in one step."],
+      ["Export and deliver", "Export a 128 kbps mono MP3 for speech, or stereo if there's music. Add a second of silence at the start and the end, " +
+        "and fade any music in and out. Name the file with the show, episode number and title. Keep your session files and the WAV master in your Vault: " +
+        "clients often ask for changes weeks later."],
+    ],
+  },
+];
+
+/**
+ * Sample Academy content: two published courses and a fictional learner (Sizwe)
+ * whose practical task is waiting for Thando's feedback. Idempotent.
+ */
+function ensureDemoAcademy(db, store) {
+  let changed = false;
+  const now = new Date().toISOString();
+  if (!db.prepare("SELECT 1 FROM users WHERE id = 'demo-sizwe'").get()) {
+    db.prepare("INSERT INTO users (id, display_name, roles, is_demo, created_at) VALUES ('demo-sizwe', 'Sizwe Ndlovu', '[\"learner\",\"creator\"]', 1, ?)").run(now);
+    changed = true;
+  }
+  const accounts = createAccounts(db);
+  const vault = createVault(db, store);
+  const academy = createAcademy(db, vault, { isIdVerified: () => true });
+  const admin = accounts.loadActor("demo-admin");
+  for (const entry of demoCourses) {
+    if (db.prepare("SELECT 1 FROM courses WHERE id = ?").get(entry.id) || !admin) continue;
+    if (!db.prepare("SELECT 1 FROM users WHERE id = ?").get(entry.instructor)) continue;
+    db.prepare(`INSERT INTO courses (id, instructor_id, title, category, level, summary, task_title, task_brief, rubric, sample, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`).run(entry.id, entry.instructor, entry.title, entry.category, entry.level, entry.summary,
+      entry.taskTitle, entry.taskBrief, JSON.stringify(entry.rubric), now, now);
+    entry.lessons.forEach(([title, body], index) => {
+      db.prepare("INSERT INTO lessons (id, course_id, position, title, body, media_url) VALUES (?, ?, ?, ?, ?, '')")
+        .run(`${entry.id}-l${index + 1}`, entry.id, index, title, body);
+    });
+    const instructor = accounts.loadActor(entry.instructor);
+    academy.submitForReview(instructor, entry.id, true);
+    academy.decide(admin, entry.id, { decision: "approved", note: "Sample course for the demo." });
+    changed = true;
+  }
+  const sizwe = accounts.loadActor("demo-sizwe");
+  const course = "demo-course-phone-product";
+  if (sizwe && db.prepare("SELECT 1 FROM courses WHERE id = ? AND status = 'published'").get(course)
+    && !db.prepare("SELECT 1 FROM enrolments WHERE course_id = ? AND learner_id = 'demo-sizwe'").get(course)) {
+    const { lessons } = academy.enrol(sizwe, course);
+    for (const lesson of lessons) academy.completeLesson(sizwe, course, lesson.id);
+    const shots = scenePng({ width: 480, height: 320, sky: [[244, 242, 236], [226, 222, 212]], ground: [214, 206, 190], sun: [255, 252, 240] });
+    academy.submitTask(sizwe, course, "three-products.png", shots, "Shot next to my bedroom window with a white sheet. Fictional demo submission.");
+    changed = true;
+  }
+  return changed;
+}
+
 export async function seed(db, store) {
   if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) {
     const trustChanged = ensureDemoTrust(db);
     const marketChanged = ensureDemoMarketplace(db, store);
-    return (await refreshDemoPhotos(db, store)) || trustChanged || marketChanged;
+    const academyChanged = ensureDemoAcademy(db, store);
+    if (academyChanged) ensureDemoTrust(db); // contact details for the new demo learner
+    return (await refreshDemoPhotos(db, store)) || trustChanged || marketChanged || academyChanged;
   }
   const created = new Date().toISOString();
   transaction(db, () => {
@@ -273,6 +374,8 @@ export async function seed(db, store) {
   hub.setProfilePublished(naledi, true);
   ensureDemoTrust(db);
   ensureDemoMarketplace(db, store);
+  ensureDemoAcademy(db, store);
+  ensureDemoTrust(db);
   return true;
 }
 

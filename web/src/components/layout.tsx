@@ -4,7 +4,7 @@ import { canBook, isAdmin, isCreator, isManager, useAuth } from "../lib/auth.tsx
 import type { Me } from "../lib/types.ts";
 import { Avatar } from "./Avatar.tsx";
 import {
-  AlertIcon, BriefcaseIcon, CheckCircleIcon, ClipboardIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
+  AlertIcon, BookIcon, BriefcaseIcon, CheckCircleIcon, ClipboardIcon, GradCapIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
 } from "./icons.tsx";
 import { PageLoader } from "./ui.tsx";
 import { Wordmark } from "./brand.tsx";
@@ -20,6 +20,7 @@ export function PublicLayout() {
           <Wordmark />
           <nav className="public-nav" aria-label="Main">
             <NavLink to="/creators" className="link hide-sm">Find creators</NavLink>
+            <NavLink to="/academy" className="link hide-sm">Academy</NavLink>
             {me ? (
               <Link to="/app" className={`btn btn-sm ${onPoster ? "btn-light" : "btn-primary"}`}>My workspace</Link>
             ) : (
@@ -39,6 +40,7 @@ export function PublicLayout() {
           <Wordmark light size={22} />
           <nav className="row" aria-label="Footer" style={{ gap: 20 }}>
             <Link to="/creators">Find creators</Link>
+            <Link to="/academy">Academy</Link>
             <Link to="/signup">Join free</Link>
             <Link to="/signin">Sign in</Link>
             <Link to="/terms">Terms and Conditions</Link>
@@ -59,6 +61,7 @@ export function navFor(me: Me): NavItem[] {
       { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
       { to: "/app/admin/verifications", label: "Verifications", icon: CheckCircleIcon, tab: true },
       { to: "/app/admin/reports", label: "Reports", icon: AlertIcon, tab: true },
+      { to: "/app/admin/courses", label: "Courses", icon: GradCapIcon, tab: true },
     ];
   }
   const verify: NavItem = { to: "/app/verify", label: "Verification", icon: CheckCircleIcon };
@@ -69,8 +72,11 @@ export function navFor(me: Me): NavItem[] {
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
       { to: "/app/hub", label: "Creator Hub", icon: UserIcon },
       { to: "/app/vault", label: "Vault", icon: ShieldIcon },
+      { to: "/app/academy", label: "Academy", icon: GradCapIcon, tab: me.roles.includes("learner") && !me.creatorHandle },
+      { to: "/app/teach", label: "Teach", icon: BookIcon },
       { to: "/app/studio", label: "Studio AI", icon: SparklesIcon },
-      { to: "/app/earnings", label: "Earnings", icon: WalletIcon, tab: true },
+      // New learners (no Hub yet) get Academy as a tab instead of Earnings.
+      { to: "/app/earnings", label: "Earnings", icon: WalletIcon, tab: !(me.roles.includes("learner") && !me.creatorHandle) },
       verify,
     ];
   }

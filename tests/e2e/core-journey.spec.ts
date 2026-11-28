@@ -231,3 +231,52 @@ test("a verified business posts a job, a verified creator applies, and the busin
   await expect(business.getByLabel("Job title")).toHaveValue("A jingle for our car wash radio ad");
   await expect(business.getByLabel("Category")).toHaveValue("audio");
 });
+
+test("a visitor becomes a learner, completes a course, and earns a badge from the instructor", async ({ browser }) => {
+  const email = `learner-${Date.now().toString(36)}@example.com`;
+  const learner = await (await browser.newContext()).newPage();
+  await learner.goto("/academy");
+  await expect(learner.getByRole("heading", { name: "Rebook Academy" })).toBeVisible();
+  await shot(learner, "14-academy");
+  await learner.getByRole("link", { name: /Podcast audio basics/ }).click();
+  await expect(learner.getByText("taught by")).toBeVisible();
+  await shot(learner, "15-course");
+  await learner.getByRole("button", { name: /Start free/ }).click();
+
+  // Sign up as a learner, then land back on the course
+  await expect(learner).toHaveURL(/\/signup\?type=learner/);
+  await learner.getByLabel("Your name").fill("Zanele Mthembu");
+  await learner.getByLabel("Email").fill(email);
+  await learner.getByLabel("Password").fill("a-strong-password");
+  await learner.getByRole("button", { name: "Create account" }).click();
+  await expect(learner).toHaveURL(/\/app\/academy\//);
+  await learner.getByRole("button", { name: "Start free" }).click();
+
+  for (let lesson = 1; lesson <= 4; lesson++) {
+    await expect(learner.getByText(`LESSON ${lesson} OF 4`)).toBeVisible();
+    if (lesson === 1) await shot(learner, "16-lesson");
+    await learner.getByRole("button", { name: "Mark complete and continue" }).click();
+  }
+  await expect(learner.getByRole("heading", { name: "Record and edit a 2-minute intro" })).toBeVisible();
+  await learner.getByLabel("Your work", { exact: false }).setInputFiles(fixture("launch-day.png"));
+  await learner.getByRole("button", { name: "Submit task" }).click();
+  await expect(learner.getByText("Waiting for feedback")).toBeVisible();
+
+  // The instructor passes it
+  const naledi = await (await browser.newContext()).newPage();
+  await naledi.goto("/signin");
+  await naledi.getByRole("listitem").filter({ hasText: "Naledi Khumalo" }).getByRole("button", { name: "Continue" }).click();
+  await naledi.goto("/app/teach");
+  await naledi.getByRole("link", { name: /Podcast audio basics/ }).click();
+  const row = naledi.locator("li").filter({ hasText: "Zanele Mthembu" });
+  await expect(row.locator("img.submission-preview")).toBeVisible();
+  await row.getByLabel("Feedback").fill("Clear and warm. Well done.");
+  await shot(naledi, "17-teach-review");
+  await row.getByRole("button", { name: "Mark passed" }).click();
+  await expect(naledi.getByText("Zanele Mthembu passed. Their badge is live.")).toBeVisible();
+
+  await learner.goto("/app/academy");
+  await expect(learner.getByRole("heading", { name: "Your badges" })).toBeVisible();
+  await expect(learner.locator(".academy-badge").getByText("Podcast audio basics")).toBeVisible();
+  await shot(learner, "18-badge");
+});

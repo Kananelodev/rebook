@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { money } from "../../lib/format.ts";
 import type { PublicHub } from "../../lib/types.ts";
-import { ExternalIcon, ImageIcon } from "../../components/icons.tsx";
+import { ExternalIcon, GradCapIcon, ImageIcon } from "../../components/icons.tsx";
 import { EmptyState, Rating, VerifiedBadge } from "../../components/ui.tsx";
 import { categoryLabel } from "../../lib/catalog.ts";
 import { date } from "../../lib/format.ts";
@@ -42,6 +42,21 @@ export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; 
       </div>
 
       {hub.bio && <p style={{ maxWidth: "62ch", whiteSpace: "pre-line" }}>{hub.bio}</p>}
+      {hub.badges && hub.badges.length > 0 && (
+        <section aria-labelledby="badges-title" className="stack-sm">
+          <h2 id="badges-title" style={{ fontSize: 16, margin: 0 }}>Rebook Academy</h2>
+          <ul className="badge-list">
+            {hub.badges.map((badge) => (
+              <li key={badge.courseId}>
+                <Link to={`/academy/${badge.courseId}`} className="academy-badge">
+                  <GradCapIcon width={18} height={18} />
+                  <span><span className="strong">{badge.title}</span><br /><span className="small muted">Passed · taught by {badge.instructorName}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {hub.links.length > 0 && (
         <div className="row" style={{ gap: 8 }}>
           {hub.links.map((link) => (

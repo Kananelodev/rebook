@@ -6,10 +6,11 @@ import type { Me } from "../../lib/types.ts";
 import { Button, Field, Notice } from "../../components/ui.tsx";
 import { GoogleButton } from "./GoogleButton.tsx";
 
-type AccountType = "creator" | "business" | "client";
+type AccountType = "creator" | "learner" | "business" | "client";
 
 const types: { value: AccountType; title: string; body: string }[] = [
   { value: "creator", title: "Creator", body: "Protect your work, publish a profile and get booked." },
+  { value: "learner", title: "Learner", body: "Just starting out? Take free courses from working creators and earn badges." },
   { value: "business", title: "Business", body: "Brief and book creators for your business." },
   { value: "client", title: "Individual", body: "Book a creator for yourself or an event." },
 ];
@@ -20,7 +21,7 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
   const [params] = useSearchParams();
   const initial = params.get("type");
   const [accountType, setAccountType] = useState<AccountType>(
-    initial === "business" || initial === "client" ? initial : "creator");
+    initial === "business" || initial === "client" || initial === "learner" ? initial : "creator");
   const [form, setForm] = useState({ displayName: "", businessName: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,5 +100,6 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
 }
 
 function accountTypeHome(me: Me): string {
+  if (me.roles.includes("learner")) return "/app/academy";
   return me.roles.includes("creator") ? "/app/hub" : "/app";
 }
