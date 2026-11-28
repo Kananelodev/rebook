@@ -39,6 +39,6 @@ export function hubRoutes(router, { hub }) {
   router.get("/api/public/media/:id", (ctx) => {
     const media = hub.publicMedia(ctx.params.id);
     if (!media) throw notFound();
-    return image(media.content, media.contentType, "public, max-age=300");
+    return image(media.content, media.contentType, "public, no-cache");
   });
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { money } from "../../lib/format.ts";
 import type { PublicHub } from "../../lib/types.ts";
@@ -9,7 +10,7 @@ import { Sparkle, Stage } from "../../components/brand.tsx";
  * The public Creator Hub. The editor's preview renders this same component,
  * so the preview always matches the public page.
  */
-export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: boolean }) {
+export function HubView({ hub, preview = false, itemAction }: { hub: PublicHub; preview?: boolean; itemAction?: (itemId: string) => ReactNode }) {
   const bookable = hub.services.length > 0;
   const bookTo = hub.services.length === 1 ? `/c/${hub.handle}/book/${hub.services[0]!.id}` : "#services";
   return (
@@ -51,7 +52,7 @@ export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: bo
             {hub.items.map((item) => (
               <figure key={item.id}>
                 <img src={item.mediaUrl} alt={item.title} loading="lazy" />
-                <figcaption><span className="strong">{item.title}</span>{item.caption && <><br /><span className="muted">{item.caption}</span></>}</figcaption>
+                <figcaption><span className="strong">{item.title}</span>{item.caption && <><br /><span className="muted">{item.caption}</span></>}{itemAction?.(item.id)}</figcaption>
               </figure>
             ))}
           </div>

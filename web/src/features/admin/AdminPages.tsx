@@ -141,12 +141,13 @@ function Reports() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi<ReportItem[]>("/admin/reports");
   const [busy, setBusy] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
 
   async function resolve(id: string, outcome: "dismissed" | "hidden") {
     setBusy(id + outcome);
     try {
-      await api(`/admin/reports/${id}/resolve`, { method: "POST", json: { outcome } });
-      toast(outcome === "hidden" ? "Profile hidden from the public." : "Report dismissed.");
+      await api(`/admin/reports/${id}/resolve`, { method: "POST", json: { outcome, note: notes[id] } });
+      toast(outcome === "hidden" ? "Removed from public view." : "Report dismissed.");
       reload();
     } catch (failure) {
       toast(errorMessage(failure), "error");
@@ -170,11 +171,21 @@ function Reports() {
                 <h2 style={{ margin: 0 }}><Link to={`/c/${report.handle}`}>/c/{report.handle}</Link></h2>
                 <StatusChip status="changes_requested" label={reasonLabels[report.reason] ?? report.reason} />
               </div>
+              {report.itemId && <>
+                <p><strong>{report.itemTitle}</strong> · <a href={`/api/public/media/${encodeURIComponent(report.itemId)}`} target="_blank" rel="noreferrer">View reported image</a></p>
+                {report.evidenceUrl && <a href={report.evidenceUrl} target="_blank" rel="noreferrer">View original work evidence</a>}
+              </>}
               {report.details && <p>"{report.details}"</p>}
               <p className="meta muted">Reported by {report.reporter} · {dateTime(report.createdAt)}</p>
+              {report.itemId && <Field label="Decision reason">
+                <textarea className="textarea" maxLength={500} value={notes[report.id] ?? ""} onChange={(event) => {
+                  const note = event.target.value;
+                  setNotes((current) => ({ ...current, [report.id]: note }));
+                }} />
+              </Field>}
               <div className="row">
-                <Button size="sm" variant="danger" loading={busy === report.id + "hidden"} onClick={() => resolve(report.id, "hidden")}>Hide profile</Button>
-                <Button size="sm" loading={busy === report.id + "dismissed"} onClick={() => resolve(report.id, "dismissed")}>Dismiss</Button>
+                <Button size="sm" variant="danger" disabled={Boolean(busy || (report.itemId && !notes[report.id]?.trim()))} loading={busy === report.id + "hidden"} onClick={() => resolve(report.id, "hidden")}>{report.itemId ? "Hide item" : "Hide profile"}</Button>
+                <Button size="sm" disabled={Boolean(busy || (report.itemId && !notes[report.id]?.trim()))} loading={busy === report.id + "dismissed"} onClick={() => resolve(report.id, "dismissed")}>Dismiss</Button>
               </div>
             </article>
           ))}

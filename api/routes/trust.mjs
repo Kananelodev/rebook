@@ -45,6 +45,9 @@ export function trustRoutes(router, { trust }) {
     return [200, trust.decide(ctx.actor(), ctx.params.id, body.decision, body.reason)];
   });
   router.get("/api/admin/reports", (ctx) => [200, trust.reports(ctx.actor(), ctx.url.searchParams.get("status") ?? "open")]);
-  router.post("/api/admin/reports/:id/resolve", async (ctx) =>
-    [200, trust.resolveReport(ctx.actor(), ctx.params.id, (await readJson(ctx.request, 1024)).outcome)]);
+  router.post("/api/admin/reports/:id/resolve", async (ctx) => {
+    const actor = ctx.actor();
+    const { outcome, note } = await readJson(ctx.request, 4096);
+    return [200, trust.resolveReport(actor, ctx.params.id, outcome, new Date(), note)];
+  });
 }
