@@ -74,7 +74,7 @@ export function createPortfolios({ vault, displayNameFor }) {
       const record = await prepare(actor, input);
       const { slug } = record.profile;
       byCreator.set(actor.userId, slug);
-      published.set(slug, { ...record, assetId: input.assetId });
+      published.set(slug, { ...record, creatorId: actor.userId, assetId: input.assetId });
       return { ...record.profile };
     },
 

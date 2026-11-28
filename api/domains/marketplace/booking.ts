@@ -18,11 +18,12 @@ export type BookingStatus =
   | "changes_requested"
   | "approved";
 
-export type Role = "learner" | "creator" | "manager" | "cashier";
+export type Role = "learner" | "creator" | "manager" | "cashier" | "client";
 
 /** Minimal view of an authenticated user. Full model is owned by D2 (accounts). */
 export interface Actor {
   userId: string;
+  roles?: ReadonlyArray<Role>;
   memberships: ReadonlyArray<{ businessId: string; role: Role }>;
 }
 
@@ -83,9 +84,10 @@ interface Mentorship {
 export interface Booking {
   readonly id: string;
   readonly offerId: string;
-  readonly briefId: string;
+  readonly briefId: string | null;
   readonly creatorId: string;
-  readonly businessId: string;
+  readonly businessId: string | null;
+  readonly clientId?: string;
   readonly status: BookingStatus;
   readonly mentorship?: Mentorship;
   readonly terms: BookingTerms;
@@ -135,8 +137,13 @@ function isCreatorOf(actor: Actor, booking: Booking): boolean {
   return actor.userId === booking.creatorId;
 }
 
+export function isBuyerOf(actor: Actor, booking: Booking): boolean {
+  if (booking.businessId !== null) return isManagerOf(actor, booking.businessId);
+  return actor.roles?.includes("client") === true && booking.clientId === actor.userId;
+}
+
 function isParty(actor: Actor, booking: Booking): boolean {
-  return isCreatorOf(actor, booking) || isManagerOf(actor, booking.businessId);
+  return isCreatorOf(actor, booking) || isBuyerOf(actor, booking);
 }
 
 // ---------------------------------------------------------------------------
@@ -247,6 +254,36 @@ export function requestBooking(
   };
 }
 
+/** An individual client requests a published service without a business brief. */
+export function requestClientBooking(
+  input: Pick<RequestBookingInput, "id" | "offer" | "deadline">,
+  actor: Actor,
+  now: Date = new Date(),
+): Booking {
+  if (!actor.roles?.includes("client")) {
+    throw new BookingError("FORBIDDEN", "Only an individual client can request this booking.");
+  }
+  if (input.offer.creatorId === actor.userId) {
+    throw new BookingError("VALIDATION", "A creator cannot book their own offer.");
+  }
+  const { offer, id, deadline } = input;
+  return {
+    id,
+    offerId: offer.id,
+    briefId: null,
+    creatorId: offer.creatorId,
+    businessId: null,
+    clientId: actor.userId,
+    status: "requested",
+    terms: validateTerms({
+      feeCents: offer.feeCents, currency: offer.currency, scope: offer.scope,
+      usageRights: offer.usageRights, deadline,
+    }, now),
+    deliverables: [],
+    history: [{ from: null, to: "requested", by: actor.userId, at: now.toISOString() }],
+  };
+}
+
 /** Either party may adjust terms while the booking is still "requested". */
 export function updateTerms(
   booking: Booking,
@@ -255,7 +292,7 @@ export function updateTerms(
   now: Date = new Date(),
 ): Booking {
   if (!isParty(actor, booking)) {
-    throw new BookingError("FORBIDDEN", "Only the creator or the booking business's manager can edit terms.");
+    throw new BookingError("FORBIDDEN", "Only the creator or the booking buyer can edit terms.");
   }
   if (booking.status !== "requested") {
     throw new BookingError("TERMS_LOCKED", "Terms are locked once the creator accepts.");
@@ -356,23 +393,23 @@ export function deliver(
   });
 }
 
-/** Only the booking business's manager can approve a delivered booking. */
+/** Only the booking buyer can approve a delivered booking. */
 export function approve(booking: Booking, actor: Actor, now: Date = new Date()): Booking {
-  if (!isManagerOf(actor, booking.businessId)) {
-    throw new BookingError("FORBIDDEN", "Only the booking business's manager can approve.");
+  if (!isBuyerOf(actor, booking)) {
+    throw new BookingError("FORBIDDEN", "Only the booking buyer can approve.");
   }
   return transition(booking, "approved", actor, now);
 }
 
-/** Manager sends a delivered booking back with a required note. */
+/** The booking buyer sends a delivered booking back with a required note. */
 export function requestChanges(
   booking: Booking,
   note: string,
   actor: Actor,
   now: Date = new Date(),
 ): Booking {
-  if (!isManagerOf(actor, booking.businessId)) {
-    throw new BookingError("FORBIDDEN", "Only the booking business's manager can request changes.");
+  if (!isBuyerOf(actor, booking)) {
+    throw new BookingError("FORBIDDEN", "Only the booking buyer can request changes.");
   }
   if (!note.trim()) {
     throw new BookingError("VALIDATION", "Say what needs to change.");
@@ -400,7 +437,7 @@ export interface TermsView {
  */
 export function viewTerms(booking: Booking, actor: Actor): TermsView {
   if (!isParty(actor, booking)) {
-    throw new BookingError("FORBIDDEN", "Only the creator or the booking business can view these terms.");
+    throw new BookingError("FORBIDDEN", "Only the creator or the booking buyer can view these terms.");
   }
   return {
     bookingId: booking.id,

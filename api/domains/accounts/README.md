@@ -26,3 +26,16 @@ Run the checks with Node 24:
 ```sh
 node --test tests/unit/accounts/demo-accounts.check.mjs
 ```
+
+### Individual client demo
+
+Sign in as `demo-client` to request a personal booking. A second fixture,
+`demo-other-client`, can be used to check ownership boundaries. Clients
+have no business memberships.
+
+Send `POST /demo/client/bookings` with a published `creatorSlug`, a
+`deadline` (YYYY-MM-DD), and the proposed `usageRights`. The server uses
+the published service description and price. The booked creator can accept
+and deliver. Only the requesting client can approve, request changes, or
+read the buyer's simulated settlement. Individual bookings do not support
+business campaigns.

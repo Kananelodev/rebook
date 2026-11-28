@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-export type Role = "learner" | "creator" | "manager" | "cashier";
+export type Role = "learner" | "creator" | "manager" | "cashier" | "client";
 type BusinessRole = Extract<Role, "manager" | "cashier">;
 
 export interface Actor {
@@ -17,6 +17,14 @@ interface DemoAccount extends Actor {
 }
 
 const accounts: ReadonlyArray<DemoAccount> = [
+  {
+    userId: "demo-client", displayName: "Individual client",
+    roles: ["client"], memberships: [],
+  },
+  {
+    userId: "demo-other-client", displayName: "Other individual client",
+    roles: ["client"], memberships: [],
+  },
   {
     userId: "demo-thando", displayName: "Thando",
     roles: ["learner", "creator"], memberships: [],
@@ -54,7 +62,7 @@ export class AccountError extends Error {
   }
 }
 
-export function requireRole(actor: Actor, role: "learner" | "creator"): void {
+export function requireRole(actor: Actor, role: "learner" | "creator" | "client"): void {
   if (!actor.roles.includes(role)) {
     throw new AccountError("FORBIDDEN", "This role cannot perform that action.");
   }
