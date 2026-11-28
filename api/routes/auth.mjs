@@ -1,5 +1,5 @@
 import { demoAvatarUrl } from "../domains/accounts/demo-avatars.ts";
-import { HttpError, readJson } from "../http.mjs";
+import { createLimiter, readJson } from "../http.mjs";
 
 export const sessionCookieName = "rb_session";
 
@@ -7,22 +7,6 @@ function cookie(config, token, expiresAt) {
   const maxAge = token ? Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)) : 0;
   return `${sessionCookieName}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` +
     (config.production ? "; Secure" : "");
-}
-
-/** Fixed-window limiter for sign-in attempts (per IP and per email). In memory, per process. */
-function createLimiter({ max = 10, windowMs = 15 * 60 * 1000 } = {}) {
-  const hits = new Map();
-  return (key) => {
-    const now = Date.now();
-    const entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      if (hits.size > 10_000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
-      return;
-    }
-    entry.count += 1;
-    if (entry.count > max) throw new HttpError("RATE_LIMITED", "Too many attempts. Wait a few minutes and try again.", 429);
-  };
 }
 
 /** The signed-in user as the web app sees them. */

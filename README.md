@@ -48,14 +48,23 @@ Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to use Gemini. With no ke
 | `npm run test:e2e` | The core journey in a phone-sized browser (Playwright; run `npm run build` first, and `npx playwright install chromium` once) |
 | `npm run typecheck` | TypeScript checks for the API and the web app |
 
-## Deploy
+## Deploy (Vercel + Render)
 
-```sh
-docker build -t rebook .
-docker run -p 3000:3000 -v rebook-data:/data -e GEMINI_API_KEY=… rebook
-```
+The website is served by **Vercel**. The API, database and uploads run on **Render** with a persistent disk. Vercel forwards `/api/*` to Render, so visitors only ever see the Vercel address, and sign-in cookies stay on one domain. The Gemini key lives only on Render.
 
-Data lives in SQLite plus files under `DATA_DIR` (`/data` in the container), so mount a persistent volume. In production (`NODE_ENV=production`), session cookies are `Secure` and demo profiles are off unless `DEMO_MODE=1`.
+1. **Render (API):** New > Blueprint > choose this repo. `render.yaml` creates `rebook-api` (Docker, Starter plan, 1 GB disk at `/data`). When asked, paste `GEMINI_API_KEY`. On first start it loads the fictional demo data. Check `https://rebook-api.onrender.com/api/health`.
+2. **Vercel (website):** import the repo and keep the defaults that `vercel.json` sets (build `npm run build`, output `web/dist`). Vercel needs no environment variables. If your Render service URL differs from `rebook-api.onrender.com`, update the `/api` rewrite in `vercel.json`.
+3. **After the hackathon:** set `DEMO_MODE=0` on Render so the password-free demo profiles disappear.
+
+| Render setting | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Studio AI. Without it, Studio uses the editable template |
+| `DEMO_MODE` | `1` shows the fictional demo profiles |
+| `TRUST_PROXY` | `1` behind Vercel/Render, so rate limits count each visitor rather than the proxy |
+| `STUDIO_DRAFTS_PER_HOUR` | Per-user Studio limit, protecting the shared Gemini quota (default 20) |
+| `DATA_DIR` | Where SQLite and uploads live (the Render disk, `/data`) |
+
+You can also run the container anywhere: `docker build -t rebook . && docker run -p 3000:3000 -v rebook-data:/data -e DEMO_MODE=1 rebook`.
 
 ## Layout
 

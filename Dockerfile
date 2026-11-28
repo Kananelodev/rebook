@@ -1,5 +1,6 @@
-# Rebook MVP: one container serving the API and the built web app.
-# docker build -t rebook . && docker run -p 3000:3000 -v rebook-data:/data rebook
+# Rebook API (and built web app) in one container.
+#   docker build -t rebook . && docker run -p 3000:3000 -v rebook-data:/data -e DEMO_MODE=1 rebook
+# On Render, see render.yaml; the persistent disk is mounted at /data.
 FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -15,7 +16,6 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/api ./api
 COPY --from=build /app/db ./db
 COPY --from=build /app/web/dist ./web/dist
-VOLUME ["/data"]
 EXPOSE 3000
-USER node
+# Runs as root inside the container: hosted persistent disks (Render) mount root-owned at /data.
 CMD ["node", "--experimental-transform-types", "--disable-warning=ExperimentalWarning", "api/server.mjs"]
