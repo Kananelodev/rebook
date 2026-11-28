@@ -80,15 +80,20 @@ async function verifyId(user, admin, idNumber) {
   await admin.post(`/api/admin/verifications/${started.id}/decision`, { decision: "approved" });
 }
 
+async function registerAndAccept(client, details) {
+  const account = await client.post("/api/auth/signup", details, 201);
+  return client.post("/api/auth/terms", { agreed: true, version: account.requiredTermsVersion });
+}
+
 test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, earnings", async (t) => {
   const { client } = await startApp(t);
 
   // 1. A new creator signs up and lands signed in.
   const creator = client();
   await creator.get("/api/auth/me", 401);
-  const me = await creator.post("/api/auth/signup", {
+  const me = await registerAndAccept(creator, {
     email: "zinhle@example.com", password: "a-good-password", displayName: "Zinhle", accountType: "creator",
-  }, 201);
+  });
   assert.deepEqual(me.roles, ["creator"]);
   assert.equal(me.creatorHandle, null);
 
@@ -140,9 +145,9 @@ test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, ear
   await creator.post(`/api/studio/drafts/${plan.id}/approve`);
 
   const business = client();
-  await business.post("/api/auth/signup", {
+  await registerAndAccept(business, {
     email: "owner@example.com", password: "a-good-password", displayName: "Owner", accountType: "business", businessName: "Bakery",
-  }, 201);
+  });
   await business.post("/api/bookings", { handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow() }, 403); // verify contact first
   await verifyContact(business);
   const brief = await business.post("/api/studio/drafts", { kind: "brief", input: { product: "Bread", goal: "Footfall" } }, 201);
@@ -351,7 +356,7 @@ test("behind a proxy, sign-in limits count each visitor, not the proxy", async (
 test("verification documents and decisions are admin-only over HTTP", async (t) => {
   const { client } = await startApp(t);
   const person = client();
-  await person.post("/api/auth/signup", { email: "kyc@example.com", password: "a-good-password", displayName: "K", accountType: "client" }, 201);
+  await registerAndAccept(person, { email: "kyc@example.com", password: "a-good-password", displayName: "K", accountType: "client" });
   await verifyContact(person);
   const started = await person.post("/api/trust/person", { legalName: "K Person", idNumber: saIdNumber("010101", "0555"), consent: true }, 201);
   await person.upload(`/api/trust/verifications/${started.id}/documents/id_document`, png(6), 200);
@@ -412,8 +417,8 @@ test("creator review keeps a video private and only a reviewer can unlock publis
   const reviewer = client();
   const visitor = client();
   const credentials = { password: "a-good-password", displayName: "Test user" };
-  await creator.post("/api/auth/signup", { ...credentials, email: "creator@example.com", accountType: "creator" }, 201);
-  const reviewerAccount = await reviewer.post("/api/auth/signup", { ...credentials, email: "reviewer@example.com", accountType: "client" }, 201);
+  await registerAndAccept(creator, { ...credentials, email: "creator@example.com", accountType: "creator" });
+  const reviewerAccount = await registerAndAccept(reviewer, { ...credentials, email: "reviewer@example.com", accountType: "client" });
   reviewerIds.push(reviewerAccount.userId);
   await creator.put("/api/hub/profile", { handle: "test-creator", displayName: "Test user", discipline: "Video" });
   await creator.post("/api/hub/publish", { published: true }, 403);
@@ -438,4 +443,23 @@ test("creator review keeps a video private and only a reviewer can unlock publis
   assert.equal((await creator.get("/api/creator-review")).status, "approved");
   await creator.post("/api/hub/publish", { published: true });
   assert.deepEqual((await visitor.get("/api/public/creators/test-creator")).items, []);
+});
+
+test("regular accounts must accept the current terms before using the workspace", async (t) => {
+  const { client } = await startApp(t);
+  const creator = client();
+  const credentials = { email: "terms@example.com", password: "a-good-password" };
+  const account = await creator.post("/api/auth/signup", { ...credentials, displayName: "Creator", accountType: "creator" }, 201);
+  const version = account.requiredTermsVersion;
+  assert.ok(version);
+  const blocked = await creator.get("/api/hub", 403);
+  assert.equal(blocked.code, "TERMS_REQUIRED");
+  await creator.post("/api/auth/terms", { agreed: true, version: "old" }, 422);
+  await creator.post("/api/auth/signout", {}, 204);
+  await creator.get("/api/hub", 401);
+  assert.equal((await creator.post("/api/auth/signin", credentials)).requiredTermsVersion, version);
+  assert.equal((await creator.post("/api/auth/terms", { agreed: true, version })).requiredTermsVersion, null);
+  await creator.get("/api/hub");
+  await creator.post("/api/auth/signout", {}, 204);
+  assert.equal((await creator.post("/api/auth/signin", credentials)).requiredTermsVersion, null);
 });

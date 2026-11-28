@@ -1,6 +1,7 @@
 export type Role = "learner" | "creator" | "client" | "manager" | "cashier" | "admin";
 
 export interface Me {
+  requiredTermsVersion?: string | null;
   avatarUrl?: string;
   userId: string;
   displayName: string;
