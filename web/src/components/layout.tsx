@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { canBook, isCreator, isManager, useAuth } from "../lib/auth.tsx";
 import type { Me } from "../lib/types.ts";
-import { initials } from "../lib/format.ts";
+import { Avatar } from "./Avatar.tsx";
 import {
   BriefcaseIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
 } from "./icons.tsx";
@@ -104,7 +104,7 @@ export function AppShell() {
               <span className="strong" style={{ color: "var(--text)" }}>{me.displayName}</span>
               {org && <><br />{org}</>}
             </span>
-            <span className="avatar avatar-sm" aria-hidden="true">{initials(me.displayName)}</span>
+            <Avatar name={me.displayName} src={me.avatarUrl} small />
             <button type="button" className="icon-btn" onClick={leave} aria-label="Sign out" title="Sign out"><LogOutIcon /></button>
           </span>
         </header>

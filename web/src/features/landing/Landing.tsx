@@ -25,7 +25,7 @@ export function Landing() {
           <div className="hero-card" aria-hidden="true">
             <div className="card stack">
               <div className="hub-head">
-                <span className="avatar">TM</span>
+                <span className="avatar" aria-hidden="true"><img src="/assets/avatars/thando-mokoena.jpg" alt="" /></span>
                 <div>
                   <h3 style={{ margin: 0 }}>Thando Mokoena</h3>
                   <p className="muted small">Photographer · Soweto</p>

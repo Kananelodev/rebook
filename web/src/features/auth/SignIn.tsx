@@ -4,6 +4,7 @@ import { api, errorMessage } from "../../lib/api.ts";
 import { useAuth } from "../../lib/auth.tsx";
 import type { Me, Role } from "../../lib/types.ts";
 import { Button, Field, Notice } from "../../components/ui.tsx";
+import { Avatar } from "../../components/Avatar.tsx";
 
 /** Only same-site paths are allowed as a post-sign-in destination. */
 export function safeNext(next: string | null): string {
@@ -23,7 +24,7 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [profiles, setProfiles] = useState<{ userId: string; displayName: string; roles: Role[] }[]>([]);
+  const [profiles, setProfiles] = useState<{ userId: string; displayName: string; roles: Role[]; avatarUrl?: string }[]>([]);
 
   useEffect(() => {
     if (me) navigate(next, { replace: true });
@@ -83,9 +84,12 @@ export function SignIn() {
             <ul className="list">
               {profiles.map((profile) => (
                 <li key={profile.userId} className="row-between">
-                  <span>
-                    <span className="strong">{profile.displayName}</span><br />
-                    <span className="small muted">{profile.roles.map((role) => roleLabel[role]).join(", ")}</span>
+                  <span className="row">
+                    <Avatar name={profile.displayName} src={profile.avatarUrl} small />
+                    <span>
+                      <span className="strong">{profile.displayName}</span><br />
+                      <span className="small muted">{profile.roles.map((role) => roleLabel[role]).join(", ")}</span>
+                    </span>
                   </span>
                   <Button size="sm" onClick={() => demo(profile.userId)}>Continue</Button>
                 </li>

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { initials, money } from "../../lib/format.ts";
+import { money } from "../../lib/format.ts";
+import { Avatar } from "../../components/Avatar.tsx";
 import type { PublicHub } from "../../lib/types.ts";
 import { BriefcaseIcon, ClockIcon, ExternalIcon, ImageIcon, MapPinIcon } from "../../components/icons.tsx";
 import { EmptyState } from "../../components/ui.tsx";
@@ -13,7 +14,7 @@ export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: bo
     <div className="stack-lg">
       <section className="stack">
         <div className="hub-head">
-          <span className="avatar" aria-hidden="true">{initials(hub.displayName)}</span>
+          <Avatar name={hub.displayName} src={hub.avatarUrl} />
           <div className="stack-sm" style={{ gap: 2 }}>
             <h1 style={{ fontSize: 28 }}>{hub.displayName}</h1>
             <span className="muted">{hub.discipline}</span>

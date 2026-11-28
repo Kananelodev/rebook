@@ -1,6 +1,7 @@
 export type Role = "learner" | "creator" | "client" | "manager" | "cashier";
 
 export interface Me {
+  avatarUrl?: string;
   userId: string;
   displayName: string;
   roles: Role[];
@@ -57,6 +58,7 @@ export interface Service {
 }
 
 export interface HubOwnView {
+  avatarUrl?: string;
   profile: Profile | null;
   items: PortfolioItem[];
   services: Service[];
@@ -64,6 +66,7 @@ export interface HubOwnView {
 }
 
 export interface PublicHub {
+  avatarUrl?: string;
   handle: string;
   displayName: string;
   discipline: string;
@@ -76,6 +79,7 @@ export interface PublicHub {
 }
 
 export interface CreatorCard {
+  avatarUrl?: string;
   handle: string;
   displayName: string;
   discipline: string;

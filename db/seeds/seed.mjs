@@ -1,7 +1,8 @@
 // Seeds fictional demo data. Safe to re-run: it skips if the demo profiles exist.
 //   npm run db:seed        add the demo data if missing
 //   npm run db:reset       delete the local database and uploads, then seed again
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { loadConfig } from "../../api/config.mjs";
@@ -11,7 +12,7 @@ import { createAccounts } from "../../api/domains/accounts/accounts.ts";
 import { createVault } from "../../api/domains/vault/vault.ts";
 import { createHub } from "../../api/domains/creators/hub.ts";
 
-/** A small generated PNG (sky, sun and ground), so the demo needs no external images. */
+/** Previous placeholder generator, retained to identify old synthetic demo assets by hash. */
 export function scenePng({ width = 960, height = 640, sky, ground, sun }) {
   const rows = [];
   const horizon = Math.round(height * 0.62);
@@ -59,8 +60,50 @@ const people = [
   { id: "demo-other-cashier", name: "Other shop cashier", roles: ["cashier"], business: ["demo-other-business", "Kasi Corner Shop", "cashier"] },
 ];
 
+const demoPortfolio = [
+  { owner: "demo-thando", filename: "golden-hour-storefront", project: "Johannesburg storefronts", version: "final", title: "Golden hour storefronts", caption: "AI-generated Johannesburg street scene for the fictional demo.", scene: { sky: [[255, 183, 94], [255, 236, 200]], ground: [64, 84, 76], sun: [255, 246, 214] } },
+  { owner: "demo-thando", filename: "night-market", project: "Night market series", version: "v2", title: "Night market", caption: "AI-generated low-light market scene for the fictional demo.", scene: { sky: [[24, 32, 74], [92, 72, 140]], ground: [30, 34, 40], sun: [245, 245, 220] } },
+  { owner: "demo-naledi", filename: "studio-session", project: "Studio sessions", title: "Studio sessions", caption: "AI-generated podcast recording scene for the fictional demo.", scene: { sky: [[46, 104, 98], [168, 214, 196]], ground: [52, 46, 60], sun: [255, 214, 120] } },
+];
+const photoBytes = (entry) => readFileSync(new URL("../rebook-demo-assets/portfolio/" + entry.filename + ".jpg", import.meta.url));
+const fingerprint = (content) => createHash("sha256").update(content).digest("hex");
+
+async function addDemoPhoto(hub, vault, actor, entry) {
+  const content = photoBytes(entry);
+  const filename = entry.filename + ".jpg";
+  const hash = fingerprint(content);
+  const existing = vault.listForOwner(actor).find((asset) => asset.filename === filename && asset.sha256 === hash);
+  const asset = existing ?? vault.save(actor, filename, content, { project: entry.project, version: entry.version });
+  const item = hub.ownView(actor).items.find((item) => item.vaultAssetId === asset.id);
+  if (!item) await hub.addItem(actor, { vaultAssetId: asset.id, title: entry.title, caption: entry.caption, permissionConfirmed: true });
+  return !item || item.published;
+}
+
+/** Only known published demo placeholders are replaced. Old originals remain in the Vault. */
+async function refreshDemoPhotos(db, store) {
+  const accounts = createAccounts(db);
+  const vault = createVault(db, store);
+  const hub = createHub(db, store, vault);
+  let changed = false;
+  for (const entry of demoPortfolio) {
+    if (!db.prepare("SELECT 1 FROM users WHERE id = ? AND is_demo = 1").get(entry.owner)) continue;
+    const actor = accounts.loadActor(entry.owner);
+    const oldCandidates = vault.listForOwner(actor).filter((asset) => asset.filename === entry.filename + ".png");
+    if (!oldCandidates.length) continue;
+    const oldHash = fingerprint(scenePng(entry.scene));
+    const oldAsset = oldCandidates.find((asset) => asset.sha256 === oldHash);
+    const old = oldAsset && hub.ownView(actor).items.find((item) => item.vaultAssetId === oldAsset.id && item.published);
+    if (!old) continue;
+    if (await addDemoPhoto(hub, vault, actor, entry)) {
+      hub.unpublishItem(actor, old.id);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function seed(db, store) {
-  if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) return false;
+  if (db.prepare("SELECT 1 FROM users WHERE id = 'demo-thando'").get()) return refreshDemoPhotos(db, store);
   const created = new Date().toISOString();
   transaction(db, () => {
     for (const [index, person] of people.entries()) {
@@ -87,14 +130,9 @@ export async function seed(db, store) {
       "Product shots, storefronts and vertical video for social media.",
     links: [{ label: "Portfolio PDF", url: "https://example.com/thando-portfolio" }],
   });
-  const golden = vault.save(thando, "golden-hour-storefront.png",
-    scenePng({ sky: [[255, 183, 94], [255, 236, 200]], ground: [64, 84, 76], sun: [255, 246, 214] }),
-    { project: "Vilakazi Street storefronts", version: "final" });
-  const night = vault.save(thando, "night-market.png",
-    scenePng({ sky: [[24, 32, 74], [92, 72, 140]], ground: [30, 34, 40], sun: [245, 245, 220] }),
-    { project: "Night market series", version: "v2" });
-  await hub.addItem(thando, { vaultAssetId: golden.id, title: "Golden hour storefronts", caption: "Vilakazi Street, shot on a phone at 17:40.", permissionConfirmed: true });
-  await hub.addItem(thando, { vaultAssetId: night.id, title: "Night market", caption: "Low-light series for a local trader.", permissionConfirmed: true });
+  for (const entry of demoPortfolio.filter((item) => item.owner === thando.userId)) {
+    await addDemoPhoto(hub, vault, thando, entry);
+  }
   hub.addService(thando, {
     title: "Small business photo shoot", priceCents: 50000, turnaroundDays: 5,
     description: "A 2-hour shoot at your premises: storefront, team and products.",
@@ -113,10 +151,9 @@ export async function seed(db, store) {
     handle: "naledi-sound", displayName: "Naledi Khumalo", discipline: "Podcast producer & audio editor",
     location: "Durban", bio: "Podcasts, voice-overs and jingles for brands that want to be heard.", links: [],
   });
-  const studio = vault.save(naledi, "studio-session.png",
-    scenePng({ sky: [[46, 104, 98], [168, 214, 196]], ground: [52, 46, 60], sun: [255, 214, 120] }),
-    { project: "Studio sessions" });
-  await hub.addItem(naledi, { vaultAssetId: studio.id, title: "Studio sessions", caption: "Recording a weekly business podcast.", permissionConfirmed: true });
+  for (const entry of demoPortfolio.filter((item) => item.owner === naledi.userId)) {
+    await addDemoPhoto(hub, vault, naledi, entry);
+  }
   hub.addService(naledi, {
     title: "Podcast episode edit", priceCents: 80000, turnaroundDays: 4,
     description: "Clean-up, levelling, intro and outro for one episode up to 45 minutes.",
@@ -138,6 +175,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const db = openDb(config.dbFile);
   const added = await seed(db, createDiskStore(config.uploadsDir));
-  console.log(added ? "Seeded fictional demo data." : "Demo data already present; nothing to do.");
+  console.log(added ? "Seeded or refreshed fictional demo data." : "Demo data already present; nothing to do.");
   db.close();
 }

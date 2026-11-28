@@ -469,6 +469,7 @@ function Publish({ data, reload }: { data: HubOwnView; reload: () => void }) {
   const preview: PublicHub = {
     handle: profile.handle, displayName: profile.displayName, discipline: profile.discipline, location: profile.location,
     bio: profile.bio, links: profile.links, completedJobs: live?.completedJobs ?? 0,
+    avatarUrl: live?.avatarUrl ?? data.avatarUrl,
     items: data.items.filter((item) => item.published).map((item) => ({
       id: item.id, title: item.title, caption: item.caption, mediaUrl: `/api/hub/items/${item.id}/media`,
     })),
