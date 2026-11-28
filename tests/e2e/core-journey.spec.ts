@@ -1,0 +1,120 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// The core demo journey on a phone-sized screen:
+// Vault → Creator Hub → Studio AI (template fallback) → Connect booking → Earnings.
+
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/screens/${name}.png`, fullPage: true });
+const handle = `ayanda-${Date.now().toString(36)}`;
+
+test("a creator goes from sign-up to a simulated payout", async ({ browser }) => {
+  const creator = await (await browser.newContext()).newPage();
+  const business = await (await browser.newContext()).newPage();
+
+  // Landing → sign up as a creator
+  await creator.goto("/");
+  await shot(creator, "01-landing");
+  await creator.getByRole("link", { name: "Create your free Creator Hub" }).click();
+  await creator.getByLabel("Your name").fill("Ayanda Zulu");
+  await creator.getByLabel("Email").fill(`${handle}@example.com`);
+  await creator.getByLabel("Password").fill("a-strong-password");
+  await creator.getByRole("button", { name: "Create account" }).click();
+  await expect(creator).toHaveURL(/\/app\/hub$/);
+
+  // Creator Hub profile
+  await creator.getByLabel("Your link").fill(handle);
+  await creator.getByLabel("What you do").fill("Photographer");
+  await creator.getByLabel("Where you work").fill("Durban");
+  await creator.getByLabel("About you").fill("I shoot food and small businesses around Durban.");
+  await creator.getByRole("button", { name: "Save profile" }).click();
+  await expect(creator.getByText("Profile saved.")).toBeVisible();
+
+  // Vault: upload an original and see its server fingerprint
+  await creator.getByRole("link", { name: "Vault" }).click();
+  await creator.getByLabel("File", { exact: false }).first().setInputFiles(fixture("launch-day.png"));
+  await creator.getByLabel("Project").fill("Launch day");
+  await creator.getByRole("button", { name: "Upload to Vault" }).click();
+  const expectedHash = createHash("sha256").update(readFileSync(fixture("launch-day.png"))).digest("hex");
+  await expect(creator.getByText(expectedHash)).toBeVisible();
+  await creator.getByLabel("File to check").setInputFiles(fixture("launch-day.png"));
+  await expect(creator.getByText(/Match: identical to "launch-day.png"/)).toBeVisible();
+  await shot(creator, "02-vault");
+
+  // Hub: publish the Vault image (explicit permission), add a service, publish the page
+  await creator.goto("/app/hub");
+  await creator.getByRole("tab", { name: /Portfolio/ }).click();
+  await creator.getByRole("button", { name: "Add from Vault" }).click();
+  await creator.getByRole("dialog").locator("label.choice").first().click();
+  await creator.getByRole("dialog").getByRole("checkbox").check();
+  await creator.getByRole("button", { name: "Publish to portfolio" }).click();
+  await expect(creator.getByText("Published to your portfolio.")).toBeVisible();
+
+  await creator.getByRole("tab", { name: /Services/ }).click();
+  await creator.getByRole("button", { name: "Add service" }).first().click();
+  const dialog = creator.getByRole("dialog");
+  await dialog.getByLabel("Service name").fill("Restaurant menu shoot");
+  await dialog.getByLabel("Price").fill("450");
+  await dialog.getByLabel("What the client gets").fill("15 edited menu photos");
+  await dialog.getByLabel("Usage rights").fill("Menus, website and social media");
+  await dialog.getByRole("button", { name: "Add service" }).click();
+  await expect(creator.getByText("Service added.")).toBeVisible();
+
+  await creator.getByRole("tab", { name: /Preview/ }).click();
+  await creator.getByRole("button", { name: "Publish my page" }).click();
+  await expect(creator.getByText("Your Creator Hub is live!")).toBeVisible();
+  await shot(creator, "03-hub-publish");
+
+  // Studio AI with the template fallback
+  await creator.goto("/app/studio");
+  await expect(creator.getByText(/AI is turned off right now/)).toBeVisible();
+  await creator.getByLabel("What are you making?").fill("Podcast episode");
+  await creator.getByLabel("What should it achieve?").fill("Grow listeners");
+  await creator.getByLabel("Equipment").fill("Smartphone and two mics");
+  await creator.getByRole("button", { name: "Draft my plan" }).click();
+  await expect(creator.getByText(/editable template/)).toBeVisible();
+  await creator.getByLabel("Title").fill("Episode 1 plan");
+  await creator.getByRole("button", { name: "Approve" }).first().click();
+  await expect(creator.getByText("Plan approved.")).toBeVisible();
+  await shot(creator, "04-studio");
+
+  // A business (demo profile) finds the public page signed-out first, then books
+  await business.goto(`/c/${handle}`);
+  await expect(business.getByRole("heading", { name: "Ayanda Zulu" })).toBeVisible();
+  await expect(business.getByText("Restaurant menu shoot")).toBeVisible();
+  await shot(business, "05-public-hub");
+  await business.getByRole("link", { name: "Book this service" }).click();
+  await expect(business).toHaveURL(/\/signin/);
+  await business.getByRole("listitem").filter({ hasText: "Sipho Dlamini" }).getByRole("button", { name: "Continue" }).click();
+  await expect(business).toHaveURL(/\/book\//);
+  await business.getByLabel("What do you need?").fill("Shoot on Saturday morning, natural light.");
+  await shot(business, "06-book");
+  await business.getByRole("button", { name: "Send booking request" }).click();
+  await expect(business.getByText("Waiting for Ayanda Zulu to accept.")).toBeVisible();
+  const bookingUrl = business.url();
+
+  // Creator accepts (payment secured, simulated) and delivers through the Vault
+  await creator.goto(bookingUrl);
+  await creator.getByRole("button", { name: "Accept booking" }).click();
+  await expect(creator.getByText("Payment secured", { exact: true })).toBeVisible();
+  await creator.getByLabel("File", { exact: false }).first().setInputFiles(fixture("final-photos.png"));
+  await creator.getByLabel("Note to the client").fill("Here are your photos!");
+  await creator.getByRole("button", { name: "Deliver" }).click();
+  await expect(creator.getByText(/Delivered. Waiting for Dlamini Car Wash/)).toBeVisible();
+
+  // Business reviews and approves
+  await business.reload();
+  await expect(business.getByText("final-photos.png")).toBeVisible();
+  await shot(business, "07-review");
+  await business.getByRole("button", { name: "Approve work" }).click();
+  await expect(business.getByText("Total charged")).toBeVisible();
+  await expect(business.getByText("R 495.00")).toBeVisible();
+
+  // Creator sees the simulated payout: R450 − 10% = R405
+  await creator.goto("/app/earnings");
+  await expect(creator.getByRole("cell", { name: "R 405.00" })).toBeVisible();
+  await expect(creator.getByText("Simulated").first()).toBeVisible();
+  await shot(creator, "08-earnings");
+});

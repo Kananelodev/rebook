@@ -1,0 +1,62 @@
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { AuthProvider } from "./lib/auth.tsx";
+import { AppShell, PublicLayout, RequireAuth } from "./components/layout.tsx";
+import { ToastProvider } from "./components/ui.tsx";
+import { Landing } from "./features/landing/Landing.tsx";
+import { SignIn } from "./features/auth/SignIn.tsx";
+import { SignUp } from "./features/auth/SignUp.tsx";
+import { Home } from "./features/home/Home.tsx";
+import { VaultPage } from "./features/vault/VaultPage.tsx";
+import { Directory } from "./features/creator-hub/Directory.tsx";
+import { PublicHubPage } from "./features/creator-hub/PublicHubPage.tsx";
+import { HubEditor } from "./features/creator-hub/HubEditor.tsx";
+import { StudioPage } from "./features/studio-ai/StudioPage.tsx";
+import { DraftPage } from "./features/studio-ai/DraftPage.tsx";
+import { BookService } from "./features/marketplace/BookService.tsx";
+import { BookingsPage } from "./features/marketplace/BookingsPage.tsx";
+import { BookingDetail } from "./features/marketplace/BookingDetail.tsx";
+import { EarningsPage } from "./features/earnings/EarningsPage.tsx";
+import { PaymentsPage } from "./features/earnings/PaymentsPage.tsx";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <ScrollToTop />
+      <AuthProvider>
+        <ToastProvider>
+          <Routes>
+            <Route element={<PublicLayout />}>
+              <Route index element={<Landing />} />
+              <Route path="signin" element={<SignIn />} />
+              <Route path="signup" element={<SignUp />} />
+              <Route path="creators" element={<Directory />} />
+              <Route path="c/:handle" element={<PublicHubPage />} />
+              <Route path="c/:handle/book/:serviceId" element={<RequireAuth><BookService /></RequireAuth>} />
+            </Route>
+            <Route path="app" element={<RequireAuth><AppShell /></RequireAuth>}>
+              <Route index element={<Home />} />
+              <Route path="vault" element={<VaultPage />} />
+              <Route path="hub" element={<HubEditor />} />
+              <Route path="studio" element={<StudioPage />} />
+              <Route path="studio/:id" element={<DraftPage />} />
+              <Route path="bookings" element={<BookingsPage />} />
+              <Route path="bookings/:id" element={<BookingDetail />} />
+              <Route path="earnings" element={<EarningsPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

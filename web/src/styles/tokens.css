@@ -1,0 +1,75 @@
+/* Design tokens from docs/rebook/design-guidelines.md (WCAG AA checked). */
+:root {
+  --primary-600: #0b6e4f;
+  --primary-700: #08513a;
+  --primary-50: #e7f3ee;
+  --accent-500: #f5b700;
+  --accent-50: #fff6d6;
+  --accent-700: #8a5a00;
+
+  --ink-900: #14171f;
+  --ink-600: #4a5160;
+  --ink-400: #6b7280;
+  --border: #e3e6ea;
+  --surface: #ffffff;
+  --background: #f7f8f4;
+
+  --success: #1f7a45;
+  --warning: #b7791f;
+  --error: #c2352b;
+  --info: #2456c7;
+
+  --on-primary: #ffffff;
+  --text: var(--ink-900);
+  --text-muted: var(--ink-600);
+  --text-subtle: var(--ink-400);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+  --shadow-sm: 0 1px 2px rgba(20, 23, 31, 0.06);
+  --shadow-md: 0 8px 24px rgba(20, 23, 31, 0.1);
+
+  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --content-max: 1200px;
+  --sidebar: 240px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1412;
+    --surface: #182019;
+    --border: #2b3530;
+    --ink-900: #eef2ef;
+    --ink-600: #a3ada8;
+    --ink-400: #8b958f;
+    --primary-600: #34c38f;
+    --primary-700: #5fd6aa;
+    --primary-50: #16302a;
+    --on-primary: #0f1412;
+    --accent-50: #2d2611;
+    --accent-700: #f5cf5a;
+    --success: #5fd08b;
+    --warning: #e3a94a;
+    --error: #ff8a80;
+    --info: #8fb0ff;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}

@@ -1,25 +1,16 @@
 # api/domains/studio
 
-Brief draft generation and approval.
+Studio AI (`studio.ts`): drafts that move `draft → approved`.
 
-## Studio draft API
+- **Production plan** (creators): outline, shot/audio checklist, schedule, 3 clip ideas, a caption per platform.
+- **Brief** (business managers): objective, audience, key messages, deliverables, must-haves, timeline.
+  An approved brief can be attached when booking (`briefId` on `POST /api/bookings`).
 
-All requests require a demo bearer session.
+The provider is Gemini (`api/adapters/ai/gemini.ts`, `GEMINI_API_KEY`). AI output is validated against
+the content schema. If AI is off (`AI_DISABLED=1` or no key), errors, times out (`AI_TIMEOUT_MS`) or returns an
+invalid shape, the editable template is used and the draft records `source: "template"` with a notice.
+The schemas have no money fields, so AI never sets prices, fees or payouts. Approval locks a draft and
+does not publish or send anything.
 
-- `POST /demo/studio/drafts` creates an editable draft. Send
-  `kind` (`production-plan` as a creator or `brief` as the demo business manager),
-  `goal`, `equipment`, `platforms` and `budgetCents` as whole cents.
-- `GET /demo/studio/drafts/:id` reads your draft.
-- `PUT /demo/studio/drafts/:id` saves the full edited `{ content }` object.
-- `POST /demo/studio/drafts/:id/approve` approves and locks the draft.
-- The manager can pass the ID of their approved brief as `briefId` when
-  creating a booking. Omitting it uses the original demo fixture.
-
-The response includes `source` (`template` or `ai`) and a human-readable notice.
-By default the server uses local templates and makes no provider requests.
-To opt in with fictional demo data, set `REBOOK_STUDIO_AI=on`,
-`OPENAI_API_KEY`, and `OPENAI_STUDIO_MODEL` on the server. Missing
-configuration, a five-second provider timeout, and invalid output all fall
-back to the template. Approval updates draft state and does not publish
-or send anything. Booking fees and payouts remain controlled by the booking
-and settlement modules. Drafts reset when the demo server restarts.
+Routes: `GET|POST /api/studio/drafts`, `GET|PUT|DELETE /api/studio/drafts/:id`, `POST /api/studio/drafts/:id/approve`.
+Checks: `tests/unit/studio/studio.check.mjs`.

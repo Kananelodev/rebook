@@ -1,0 +1,275 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import test from "node:test";
+import { openDb } from "../../api/adapters/db.ts";
+import { createMemoryStore } from "../../api/adapters/storage.ts";
+import { disabledAi } from "../../api/adapters/ai/gemini.ts";
+import { loadConfig } from "../../api/config.mjs";
+import { createApp } from "../../api/server.mjs";
+import { seed } from "../../db/seeds/seed.mjs";
+import { png } from "../helpers/fixtures.mjs";
+
+const quietLog = { warn() {}, error: console.error };
+const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
+const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+async function startApp(t, { demoMode = true } = {}) {
+  const db = openDb(":memory:");
+  const store = createMemoryStore();
+  await seed(db, store);
+  const config = loadConfig({ demoMode, webDist: "does-not-exist" });
+  const server = createApp({ config, db, store, ai: disabledAi, log: quietLog });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  /** A browser-like client that keeps its session cookie. */
+  function client() {
+    let cookie = "";
+    async function call(path, { method = "GET", json, body, headers = {}, status } = {}) {
+      const response = await fetch(base + path, {
+        method,
+        headers: {
+          ...(method !== "GET" ? { "x-requested-with": "rebook" } : {}),
+          ...(cookie ? { cookie } : {}),
+          ...(json !== undefined ? { "content-type": "application/json" } : {}),
+          ...headers,
+        },
+        body: json !== undefined ? JSON.stringify(json) : body,
+      });
+      const setCookie = response.headers.get("set-cookie");
+      if (setCookie) cookie = setCookie.split(";")[0];
+      const type = response.headers.get("content-type") ?? "";
+      const data = response.status === 204 ? undefined
+        : type.includes("json") ? await response.json() : Buffer.from(await response.arrayBuffer());
+      if (status !== undefined) assert.equal(response.status, status, `${method} ${path}: ${JSON.stringify(data)}`);
+      return { status: response.status, data, headers: response.headers };
+    }
+    return {
+      call,
+      get: (path, status = 200) => call(path, { status }).then((r) => r.data),
+      post: (path, json, status = 200) => call(path, { method: "POST", json: json ?? {}, status }).then((r) => r.data),
+      put: (path, json, status = 200) => call(path, { method: "PUT", json, status }).then((r) => r.data),
+      upload: (path, bytes, status = 201) => call(path, {
+        method: "POST", body: bytes, headers: { "content-type": "application/octet-stream" }, status,
+      }).then((r) => r.data),
+      demo: async (userId) => call("/api/auth/demo", { method: "POST", json: { userId }, status: 200 }).then((r) => r.data),
+    };
+  }
+  return { base, client };
+}
+
+test("the core journey: sign up, Vault, Hub, Studio, book, deliver, approve, earnings", async (t) => {
+  const { client } = await startApp(t);
+
+  // 1. A new creator signs up and lands signed in.
+  const creator = client();
+  await creator.get("/api/auth/me", 401);
+  const me = await creator.post("/api/auth/signup", {
+    email: "zinhle@example.com", password: "a-good-password", displayName: "Zinhle", accountType: "creator",
+  }, 201);
+  assert.deepEqual(me.roles, ["creator"]);
+  assert.equal(me.creatorHandle, null);
+
+  // 2. Vault: upload an original and see its fingerprint.
+  const original = png(7);
+  const asset = await creator.upload("/api/vault/assets?filename=shoot.png&project=Launch", original);
+  assert.equal(asset.sha256, sha256(original));
+  const downloaded = await creator.call(`/api/vault/assets/${asset.id}/download`, { status: 200 });
+  assert.equal(sha256(downloaded.data), asset.sha256);
+
+  // 3. Creator Hub: profile, portfolio item with permission, a service, publish.
+  await creator.put("/api/hub/profile", {
+    handle: "zinhle-shoots", displayName: "Zinhle", discipline: "Photographer", location: "Pretoria", bio: "Hello", links: [],
+  });
+  await creator.post("/api/hub/items", { vaultAssetId: asset.id, title: "Launch day" }, 201);
+  const hubView = await creator.get("/api/hub");
+  const [item] = hubView.items;
+  assert.equal(item.published, false);
+  await creator.post(`/api/hub/items/${item.id}/publish`, { permissionConfirmed: false }, 422);
+  await creator.post(`/api/hub/items/${item.id}/publish`, { permissionConfirmed: true });
+  const service = await creator.post("/api/hub/services", {
+    title: "Event coverage", priceCents: 150000, deliverables: "40 edited photos", usageRights: "Social media", published: true,
+  }, 201);
+  const visitor = client();
+  await visitor.get("/api/public/creators/zinhle-shoots", 404);
+  await creator.post("/api/hub/publish", { published: true });
+
+  // 4. Anyone can see the public page and its published copy, signed out.
+  const page = await visitor.get("/api/public/creators/zinhle-shoots");
+  assert.equal(page.services[0].priceCents, 150000);
+  const media = await visitor.call(page.items[0].mediaUrl, { status: 200 });
+  assert.equal(media.headers.get("content-type"), "image/jpeg");
+  assert.notEqual(sha256(media.data), asset.sha256); // a re-encoded copy, never the original
+  assert.ok((await visitor.get("/api/public/creators")).some((card) => card.handle === "zinhle-shoots"));
+  assert.equal(JSON.stringify(page).includes(asset.id), false);
+  await visitor.get(`/api/vault/assets/${asset.id}`, 401);
+
+  // 5. Studio AI (template fallback here): creator plan and business brief.
+  const plan = await creator.post("/api/studio/drafts", {
+    kind: "production_plan", input: { project: "Event shoot", goal: "Show the energy", platforms: ["Instagram"] },
+  }, 201);
+  assert.equal(plan.source, "template");
+  await creator.post(`/api/studio/drafts/${plan.id}/approve`);
+
+  const business = client();
+  await business.post("/api/auth/signup", {
+    email: "owner@example.com", password: "a-good-password", displayName: "Owner", accountType: "business", businessName: "Bakery",
+  }, 201);
+  const brief = await business.post("/api/studio/drafts", { kind: "brief", input: { product: "Bread", goal: "Footfall" } }, 201);
+  await business.post("/api/bookings", { handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow(), briefId: brief.id }, 422);
+  await business.post(`/api/studio/drafts/${brief.id}/approve`);
+
+  // 6. Connect: the business books from the public page. The price comes from the server.
+  const booking = await business.post("/api/bookings", {
+    handle: "zinhle-shoots", serviceId: service.id, deadline: tomorrow(), briefId: brief.id,
+    requirements: "Morning light", priceCents: 1,
+  }, 201);
+  assert.equal(booking.terms.feeCents, 150000);
+  assert.equal(booking.brief.id, brief.id);
+  const path = `/api/bookings/${booking.id}`;
+  const creatorView = await creator.get(path);
+  assert.deepEqual(creatorView.terms, booking.terms);
+  assert.equal(creatorView.actions.accept, true);
+  await business.post(`${path}/approve`, {}, 409);
+  await business.post(`${path}/accept`, {}, 403);
+  const accepted = await creator.post(`${path}/accept`);
+  assert.equal(accepted.payment.status, "secured");
+  assert.equal(accepted.payment.simulated, true);
+  assert.equal(accepted.locked, true);
+
+  // 7. Deliver through the Vault, request changes, redeliver, approve.
+  const firstCut = Buffer.from("first cut");
+  await business.upload(`${path}/deliver?filename=cut.zip`, firstCut, 403);
+  const delivered = await creator.upload(`${path}/deliver?filename=cut-v1.zip&note=First%20cut`, firstCut, 200);
+  assert.equal(delivered.status, "delivered");
+  assert.equal(delivered.deliverables[0].sha256, sha256(firstCut));
+  const vaultList = await creator.get("/api/vault/assets");
+  assert.equal(vaultList.assets[0].bookingId, booking.id);
+  const fetched = await business.call(`${path}/deliverables/${delivered.deliverables[0].id}`, { status: 200 });
+  assert.equal(sha256(fetched.data), sha256(firstCut));
+  await visitor.call(`${path}/deliverables/${delivered.deliverables[0].id}`, { status: 401 });
+  await business.post(`${path}/request-changes`, { note: "" }, 422);
+  await business.post(`${path}/request-changes`, { note: "Warmer colours" });
+  await creator.upload(`${path}/deliver?filename=cut-v2.zip`, Buffer.from("second cut"), 200);
+  const approved = await business.post(`${path}/approve`);
+  assert.equal(approved.status, "approved");
+  assert.equal(approved.settlement.chargeCents, 165000);
+
+  // 8. Earnings: simulated payout = fee − 10% platform fee; the business sees what it paid.
+  const earnings = await creator.get("/api/earnings");
+  assert.equal(earnings.jobs.length, 1);
+  assert.equal(earnings.jobs[0].creatorNetCents, 135000);
+  assert.equal(earnings.jobs[0].status, "simulated");
+  const csv = await creator.call("/api/earnings.csv", { status: 200 });
+  assert.match(csv.data.toString(), /"total","simulated","","","","ZAR",150000,15000,0,135000,1/);
+  await business.get("/api/earnings", 403);
+  const payments = await business.get("/api/payments");
+  assert.equal(payments.totals[0].simulatedChargeCents, 165000);
+  assert.equal((await visitor.get("/api/public/creators/zinhle-shoots")).completedJobs, 1);
+});
+
+test("an individual client books and approves", async (t) => {
+  const { client } = await startApp(t);
+  const lerato = client();
+  await lerato.demo("demo-lerato");
+  const page = await client().get("/api/public/creators/thando-visuals");
+  const booking = await lerato.post("/api/bookings", { handle: "thando-visuals", serviceId: page.services[0].id, deadline: tomorrow() }, 201);
+  assert.equal(booking.requester.kind, "client");
+  const thando = client();
+  await thando.demo("demo-thando");
+  await thando.post(`/api/bookings/${booking.id}/accept`);
+  await thando.upload(`/api/bookings/${booking.id}/deliver?filename=photos.zip`, Buffer.from("photos"), 200);
+  assert.equal((await lerato.post(`/api/bookings/${booking.id}/approve`)).status, "approved");
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+  await naledi.get(`/api/bookings/${booking.id}`, 403);
+  assert.equal((await thando.get("/api/bookings")).length, 1);
+});
+
+test("privacy and permissions are enforced over HTTP", async (t) => {
+  const { client, base } = await startApp(t);
+  const thando = client();
+  await thando.demo("demo-thando");
+  const asset = await thando.upload("/api/vault/assets?filename=private.png", png(3));
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+  for (const suffix of ["", "/download", "/preview"]) {
+    await naledi.get(`/api/vault/assets/${asset.id}${suffix}`, 404);
+  }
+  assert.deepEqual((await naledi.get("/api/vault/assets")).assets.length, 1); // only Naledi's own seeded file
+  const cashier = client();
+  await cashier.demo("demo-cashier");
+  await cashier.get("/api/vault/assets", 403);
+  await cashier.upload("/api/vault/assets?filename=x.txt", Buffer.from("x"), 403);
+  await thando.upload("/api/vault/assets?filename=empty.txt", Buffer.alloc(0), 422);
+  await thando.upload("/api/vault/assets?filename=big.bin", Buffer.alloc(5 * 1024 * 1024 + 1), 413);
+  await thando.upload("/api/vault/assets?filename=x.jpg&publicationUrl=javascript:alert(1)", Buffer.from("x"), 422);
+  const exported = await thando.call("/api/vault/export", { status: 200 });
+  assert.match(exported.headers.get("content-disposition"), /^attachment/);
+  const archive = exported.data;
+  assert.equal(archive.assets.length, 3);
+  for (const entry of archive.assets) assert.equal(sha256(Buffer.from(entry.contentBase64, "base64")), entry.sha256);
+
+  // CSRF: unsafe requests without the custom header are refused, even with a valid session.
+  const forged = await fetch(base + "/api/hub/publish", { method: "POST", body: "{}", headers: { "content-type": "text/plain" } });
+  assert.equal(forged.status, 403);
+  // Signing out ends the session.
+  await thando.post("/api/auth/signout", {}, 204);
+  await thando.get("/api/auth/me", 401);
+});
+
+test("demo profiles can be turned off", async (t) => {
+  const { client } = await startApp(t, { demoMode: false });
+  const visitor = client();
+  await visitor.get("/api/auth/demo-profiles", 404);
+  await visitor.post("/api/auth/demo", { userId: "demo-thando" }, 404);
+  assert.equal((await visitor.get("/api/config")).demoMode, false);
+});
+
+test("campaign add-on: one confirmed purchase per token, bonuses within the cap", async (t) => {
+  const { client } = await startApp(t);
+  const [manager, creator, cashier, otherCashier] = [client(), client(), client(), client()];
+  await manager.demo("demo-dlamini");
+  await creator.demo("demo-thando");
+  await cashier.demo("demo-cashier");
+  await otherCashier.demo("demo-other-cashier");
+  const page = await client().get("/api/public/creators/thando-visuals");
+  async function approvedBooking() {
+    const booking = await manager.post("/api/bookings", { handle: "thando-visuals", serviceId: page.services[0].id, deadline: tomorrow() }, 201);
+    await creator.post(`/api/bookings/${booking.id}/accept`);
+    await creator.upload(`/api/bookings/${booking.id}/deliver?filename=p.zip`, Buffer.from("p"), 200);
+    await manager.post(`/api/bookings/${booking.id}/approve`);
+    return booking;
+  }
+  const booking = await approvedBooking();
+  const campaign = await manager.post(`/api/bookings/${booking.id}/campaign`, {}, 201);
+  const url = `/api/campaigns/${campaign.id}`;
+  const { token } = await manager.post(`${url}/tokens`, {}, 201);
+  await manager.post(`${url}/shown`, { token }, 204);
+  assert.equal((await manager.get(`${url}/results`)).unconfirmedShownCount, 1);
+  const purchase = { token, saleCents: 8000 };
+  await otherCashier.post(`${url}/confirm`, purchase, 403);
+  const confirmed = await cashier.post(`${url}/confirm`, purchase);
+  assert.deepEqual(await cashier.post(`${url}/confirm`, purchase), confirmed);
+  await cashier.post(`${url}/confirm`, { ...purchase, saleCents: 9000 }, 409);
+  const results = await manager.get(`${url}/results`);
+  assert.equal(results.confirmedCount, 1);
+  assert.equal(results.attributedSalesCents, 8000);
+  assert.equal(results.unconfirmedShownCount, 0);
+
+  const influencer = await approvedBooking();
+  const lane = await manager.post(`/api/bookings/${influencer.id}/campaign?lane=influencer`, {}, 201);
+  for (let index = 0; index < 11; index++) {
+    const issued = await manager.post(`/api/campaigns/${lane.id}/tokens`, {}, 201);
+    const result = await cashier.post(`/api/campaigns/${lane.id}/confirm`, { token: issued.token, saleCents: 8000 });
+    assert.equal(result.bonusCents, index < 10 ? 2000 : 0);
+  }
+  const summary = await manager.get(`/api/campaigns/${lane.id}/results`);
+  assert.equal(summary.bonusSpendCents, 22000);
+  const job = (await creator.get("/api/earnings")).jobs.find((entry) => entry.bookingId === influencer.id);
+  assert.equal(job.campaignBonusCents, 20000);
+  assert.equal(job.campaignBonusNetCents, 18000);
+});

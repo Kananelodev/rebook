@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { createDemoVault, integrityNotice, VaultError } from "../../../api/domains/vault/vault.ts";
+import { createVault, integrityNotice, VaultError } from "../../../api/domains/vault/vault.ts";
+import { testWorld } from "../../helpers/fixtures.mjs";
 
-const creator = { userId: "demo-thando", roles: ["learner", "creator"], memberships: [] };
-const otherCreator = { userId: "demo-naledi", roles: ["creator"], memberships: [] };
+function createDemoVault() {
+  return testWorld().vault;
+}
+
+const creator = { userId: "thando", roles: ["learner", "creator"], memberships: [] };
+const otherCreator = { userId: "naledi", roles: ["creator"], memberships: [] };
 const cashier = {
   userId: "demo-cashier", roles: ["cashier"],
   memberships: [{ businessId: "demo-dlamini-car-wash", role: "cashier" }],
@@ -53,7 +58,7 @@ test("lists and exports only the owner's assets, newest first", () => {
   const archive = vault.exportForOwner(creator, new Date("2026-11-28T10:00:00Z"));
   assert.equal(archive.format, "rebook-vault-export/v1");
   assert.equal(archive.exportedAt, "2026-11-28T10:00:00.000Z");
-  assert.equal(archive.ownerId, "demo-thando");
+  assert.equal(archive.ownerId, "thando");
   assert.equal(archive.notice, integrityNotice);
   assert.equal(archive.assets.length, 2);
   for (const asset of archive.assets) {
@@ -75,4 +80,13 @@ test("returned records cannot change what the vault stores", () => {
 
 test("the notice says what a fingerprint does not prove", () => {
   assert.match(integrityNotice, /does not prove copyright ownership or authorship/);
+});
+
+test("originals survive a new vault instance over the same database", () => {
+  const world = testWorld();
+  const saved = world.vault.save(creator, "keep.txt", bytes("kept"));
+  const reopened = createVault(world.db, world.store);
+  const found = reopened.findForOwner(creator, saved.id);
+  assert.equal(found.content.toString(), "kept");
+  assert.equal(reopened.findForOwner(otherCreator, saved.id), undefined);
 });

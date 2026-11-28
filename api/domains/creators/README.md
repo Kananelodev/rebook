@@ -1,22 +1,20 @@
 # api/domains/creators
 
-Publication and portfolio permissions.
+Creator Hub (`hub.ts`): the creator's professional profile, portfolio and services.
 
-## Creator Hub demo API
+- A profile has a unique handle (`/c/:handle`), name, discipline, location, bio and up to 6 links.
+- Portfolio items point to the creator's own Vault images. Publishing needs explicit permission
+  (`permissionConfirmed: true`) and writes a **separate public copy**: re-encoded to a JPEG of at
+  most 1600 px, with camera metadata (EXIF, GPS) removed. The Vault original is never served publicly.
+  Unpublishing deletes the copy.
+- Services have a title, price (integer cents), deliverables, usage rights and turnaround; only published services can be booked.
+- The public view shows published work and services only: no Vault ids, fingerprints or follower counts.
 
-With a creator bearer session:
+| Route | Who |
+|---|---|
+| `GET /api/hub`, `PUT /api/hub/profile`, `POST /api/hub/publish` | Creator (own Hub) |
+| `POST /api/hub/items`, `POST /api/hub/items/:id/publish`, `/unpublish`, `DELETE /api/hub/items/:id` | Creator |
+| `POST /api/hub/services`, `PUT /api/hub/services/:id`, `POST /api/hub/services/:id/publish` | Creator |
+| `GET /api/public/creators[?q=]`, `GET /api/public/creators/:handle`, `GET /api/public/media/:id` | Anyone, signed out |
 
-- `GET /demo/portfolio` retrieves your published record, including your Vault asset ID, or `null`.
-- `POST /demo/portfolio` returns a private preview with a JPEG data URL.
-- `PUT /demo/portfolio` publishes the profile and JPEG copy.
-- `DELETE /demo/portfolio` removes public access to the profile and copy.
-
-Send `headline`, `location`, `title`, `description`, `service`, `priceRand`
-(whole rand), `assetId` (a JPEG, PNG or WebP in your Vault), and
-`publishPermission: true` for preview and publishing.
-
-Visitors can read `GET /demo/creators/:slug` and follow its `imageUrl`.
-Public responses expose only the profile fields and resized JPEG copy. The
-Vault ID and original stay owner-only. The preview returns the same profile
-data with an inline copy so the frontend can render it with the same component.
-The demo supports one published project and one priced service per creator.
+Checks: `tests/unit/creators/hub.check.mjs`.
