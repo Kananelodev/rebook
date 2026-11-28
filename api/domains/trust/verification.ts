@@ -11,7 +11,7 @@
  * SHA-256 fingerprints, the masked numbers and the decision are kept.
  */
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import type { Db } from "../../adapters/db.ts";
+import { transaction, type Db } from "../../adapters/db.ts";
 import type { BlobStore } from "../../adapters/storage.ts";
 import type { Messenger } from "../../adapters/messaging.ts";
 import { type Actor, requireBusinessRole, requireRole } from "../accounts/accounts.ts";
@@ -307,10 +307,33 @@ export function createTrust(db: Db, store: BlobStore, messenger: Messenger, { de
       }
       const reasons = ["fake_or_impersonation", "stolen_work", "scam_or_fraud", "inappropriate", "other"];
       if (!reasons.includes(String(input.reason))) throw new TrustError("VALIDATION", "Choose a reason.");
-      const details = typeof input.details === "string" ? input.details.trim().slice(0, 1000) : "";
+      let details = typeof input.details === "string" ? input.details.trim().slice(0, 1000) : "";
+      let evidenceUrl: string | null = null;
+      const itemId = input.itemId === undefined ? null : text(input.itemId, "the portfolio item", 64);
+      const item = itemId ? db.prepare(`SELECT i.title, i.creator_id, a.sha256 FROM portfolio_items i
+        JOIN creator_profiles p ON p.user_id = i.creator_id
+        JOIN vault_assets a ON a.id = i.vault_asset_id
+        WHERE i.id = ? AND p.handle = ? AND p.published = 1 AND i.published = 1`).get(itemId, handle) : undefined;
+      if (itemId) {
+        if (!item) throw new TrustError("NOT_FOUND", "That public portfolio item does not exist.");
+        if (item.creator_id === actor.userId) throw new TrustError("FORBIDDEN", "You cannot report your own portfolio item.");
+        if (input.reason !== "stolen_work") throw new TrustError("VALIDATION", "Choose copied work for item reports.");
+        details = typeof input.details === "string" ? input.details.trim() : "";
+        if (!details || details.length > 1000) throw new TrustError("VALIDATION", "Explain what was copied in up to 1000 characters.");
+        let evidence: URL | undefined;
+        try { evidence = new URL(text(input.evidenceUrl, "the original work link", 800)); } catch {}
+        if (evidence?.protocol !== "https:" || evidence.username || evidence.password) {
+          throw new TrustError("VALIDATION", "Enter an HTTPS link to the original work.");
+        }
+        evidenceUrl = evidence.href;
+      }
       const id = randomUUID();
-      db.prepare(`INSERT INTO reports (id, reporter_id, handle, reason, details, status, created_at)
-        VALUES (?, ?, ?, ?, ?, 'open', ?)`).run(id, actor.userId, handle, String(input.reason), details, now.toISOString());
+      const insert = db.prepare(`INSERT INTO reports (id, reporter_id, handle, reason, details, status, created_at,
+        portfolio_item_id, portfolio_title, reported_creator_id, portfolio_sha256, evidence_url)
+        VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+        .run(id, actor.userId, handle, String(input.reason), details, now.toISOString(),
+          itemId, item?.title ?? null, item?.creator_id ?? null, item?.sha256 ?? null, evidenceUrl);
+      if (!insert.changes) throw new TrustError("CONFLICT", "You already have an open report for this item.");
       return { id, status: "open" };
     },
 
@@ -322,20 +345,34 @@ export function createTrust(db: Db, store: BlobStore, messenger: Messenger, { de
           id: String(row.id), handle: String(row.handle), reason: String(row.reason), details: String(row.details),
           reporter: String(row.reporter), status: String(row.status), outcome: row.outcome ? String(row.outcome) : undefined,
           createdAt: String(row.created_at),
+          ...(row.portfolio_item_id ? {
+            itemId: String(row.portfolio_item_id), itemTitle: String(row.portfolio_title), evidenceUrl: String(row.evidence_url),
+          } : {}),
+          ...(row.decision_note ? { decisionNote: String(row.decision_note) } : {}),
         }));
     },
 
-    /** Resolve a report. "hidden" makes the reported Creator Hub private. */
-    resolveReport(actor: Actor, id: string, outcome: unknown, now = new Date()) {
+    /** Resolve a report against a profile or an individual portfolio item. */
+    resolveReport(actor: Actor, id: string, outcome: unknown, now = new Date(), note?: unknown) {
       requireRole(actor, "admin");
       const row = db.prepare("SELECT * FROM reports WHERE id = ?").get(id);
       if (!row) throw new TrustError("NOT_FOUND", "That report does not exist.");
-      if (outcome !== "dismissed" && outcome !== "hidden") throw new TrustError("VALIDATION", "Dismiss or hide the profile.");
-      if (outcome === "hidden") {
-        db.prepare("UPDATE creator_profiles SET published = 0, updated_at = ? WHERE handle = ?").run(now.toISOString(), row.handle);
-      }
-      db.prepare("UPDATE reports SET status = 'resolved', outcome = ?, resolved_at = ?, resolved_by = ? WHERE id = ?")
-        .run(outcome, now.toISOString(), actor.userId, id);
+      if (row.status !== "open") throw new TrustError("CONFLICT", "This report is already closed.");
+      if (outcome !== "dismissed" && outcome !== "hidden") throw new TrustError("VALIDATION", "Choose dismiss or hide.");
+      const decisionNote = row.portfolio_item_id ? text(note, "a decision reason", 500) : null;
+      transaction(db, () => {
+        if (outcome === "hidden" && row.portfolio_item_id && row.reported_creator_id && row.portfolio_sha256) {
+          db.prepare(`INSERT INTO portfolio_publication_blocks (creator_id, sha256, report_id)
+            VALUES (?, ?, ?) ON CONFLICT DO NOTHING`).run(row.reported_creator_id, row.portfolio_sha256, id);
+          db.prepare(`UPDATE portfolio_items SET published = 0 WHERE creator_id = ? AND vault_asset_id IN
+            (SELECT id FROM vault_assets WHERE owner_id = ? AND sha256 = ?)`)
+            .run(row.reported_creator_id, row.reported_creator_id, row.portfolio_sha256);
+        } else if (outcome === "hidden" && !row.portfolio_item_id) {
+          db.prepare("UPDATE creator_profiles SET published = 0, updated_at = ? WHERE handle = ?").run(now.toISOString(), row.handle);
+        }
+        db.prepare("UPDATE reports SET status = 'resolved', outcome = ?, resolved_at = ?, resolved_by = ?, decision_note = ? WHERE id = ?")
+          .run(outcome, now.toISOString(), actor.userId, decisionNote, id);
+      });
       return { id, status: "resolved", outcome };
     },
   };
