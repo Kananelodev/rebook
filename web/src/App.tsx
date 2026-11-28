@@ -6,7 +6,7 @@ import { PageLoader, ToastProvider } from "./components/ui.tsx";
 
 // The landing page carries the Motion library; app screens never download it.
 const Landing = lazy(() => import("./features/landing/Landing.tsx").then((module) => ({ default: module.Landing })));
-import { TermsPage } from "./features/legal/TermsPage.tsx";
+import { AcceptTermsPage, TermsPage } from "./features/legal/TermsPage.tsx";
 import { SignIn } from "./features/auth/SignIn.tsx";
 import { SignUp } from "./features/auth/SignUp.tsx";
 import { Home } from "./features/home/Home.tsx";
@@ -51,6 +51,7 @@ export function App() {
             <Route element={<PublicLayout />}>
               <Route index element={<Suspense fallback={<PageLoader />}><Landing /></Suspense>} />
               <Route path="signin" element={<SignIn />} />
+              <Route path="terms/accept" element={<AcceptTermsPage />} />
               <Route path="terms" element={<TermsPage />} />
               <Route path="signup" element={<SignUp />} />
               <Route path="creators" element={<Directory />} />

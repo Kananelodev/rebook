@@ -74,14 +74,20 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
         </fieldset>
         <div className="card stack">
           {error && <Notice tone="error">{error}</Notice>}
-          {!googleCredential && <Field label="Your name">
-            <input className="input" autoComplete="name" value={form.displayName} onChange={set("displayName")} maxLength={80} required />
-          </Field>}
           {accountType === "business" && (
             <Field label="Business name">
               <input className="input" autoComplete="organization" value={form.businessName} onChange={set("businessName")} maxLength={120} required />
             </Field>
           )}
+          {!googleCredential && config.googleClientId && (
+            <div className="signup-methods stack">
+              {!busy && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} signup />}
+              <div className="signup-divider small muted"><span>or sign up with email</span></div>
+            </div>
+          )}
+          {!googleCredential && <Field label="Your name">
+            <input className="input" autoComplete="name" value={form.displayName} onChange={set("displayName")} maxLength={80} required />
+          </Field>}
           {!googleCredential && <>
           <Field label="Email">
             <input className="input" type="email" autoComplete="email" value={form.email} onChange={set("email")} required />
@@ -89,7 +95,6 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
           <Field label="Password" hint="At least 8 characters.">
             <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} minLength={8} required />
           </Field>
-          {config.googleClientId && !busy && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} />}
           </>}
           <Button type="submit" variant="primary" loading={busy} block>Create account</Button>
           {!googleCredential && <p className="small muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/signin">Sign in</Link></p>}

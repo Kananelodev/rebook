@@ -22,6 +22,8 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await creator.getByLabel("Email").fill(`${handle}@example.com`);
   await creator.getByLabel("Password").fill("a-strong-password");
   await creator.getByRole("button", { name: "Create account" }).click();
+  await expect(creator).toHaveURL(/\/terms\/accept/);
+  await creator.getByRole("button", { name: "I agree", exact: true }).click();
   await expect(creator).toHaveURL(/\/app\/hub$/);
 
   // Creator Hub profile
@@ -249,6 +251,7 @@ test("a visitor becomes a learner, completes a course, and earns a badge from th
   await learner.getByLabel("Email").fill(email);
   await learner.getByLabel("Password").fill("a-strong-password");
   await learner.getByRole("button", { name: "Create account" }).click();
+  await learner.getByRole("button", { name: "I agree", exact: true }).click();
   await expect(learner).toHaveURL(/\/app\/academy\//);
   await learner.getByRole("button", { name: "Start free" }).click();
 
