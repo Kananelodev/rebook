@@ -179,7 +179,7 @@ export function createDemoServer() {
     if (method === "GET" && ["/demo/earnings", "/demo/earnings.csv"].includes(path)) {
       const signedIn = actor();
       requireRole(signedIn, "creator");
-      const earnings = creatorEarnings(bookings.values(), signedIn.userId);
+      const earnings = creatorEarnings(bookings.values(), signedIn.userId, purchases);
       if (path.endsWith(".csv")) {
         return [200, Buffer.from(earningsCsv(earnings)), {
           "content-type": "text/csv; charset=utf-8",
@@ -205,7 +205,7 @@ export function createDemoServer() {
       if (method === "GET" && action === "settlement") {
         const booking = bookings.get(id);
         requireBusinessRole(signedIn, booking.businessId, "manager");
-        const settlement = simulatedSettlement(booking);
+        const settlement = simulatedSettlement(booking, purchases.get(id)?.values());
         if (!settlement) {
           throw new BookingError("INVALID_TRANSITION", "Settlement is available after approval.");
         }
@@ -214,6 +214,7 @@ export function createDemoServer() {
           currency: settlement.currency,
           agreedFeeCents: settlement.agreedFeeCents,
           simulatedChargeCents: settlement.businessChargeCents,
+          ...(campaigns.has(id) ? { bonusSpendCents: settlement.bonusSpendCents } : {}),
         }];
       }
       if (method === "POST" && bookingActions.has(action)) {
@@ -230,11 +231,24 @@ export function createDemoServer() {
         if (booking.status !== "approved") {
           throw new BookingError("INVALID_TRANSITION", "The business must approve the booking first.");
         }
-        if (campaigns.has(id)) return [200, campaigns.get(id)];
+        const requestedLane = url.searchParams.get("lane");
+        if (requestedLane !== null && requestedLane !== "production" && requestedLane !== "influencer") {
+          throw new BookingError("VALIDATION", "Choose production or influencer for the campaign lane.");
+        }
+        const existingCampaign = campaigns.get(id);
+        if (existingCampaign) {
+          if (requestedLane !== null && requestedLane !== existingCampaign.lane) {
+            throw new BookingError("INVALID_TRANSITION", "The active campaign lane cannot be changed.");
+          }
+          return [200, existingCampaign];
+        }
+        const lane = requestedLane ?? "production";
         const now = Date.now();
         const campaign = {
-          id, bookingId: id, businessId: booking.businessId, lane: "production",
-          startsAt: now, endsAt: now + 60 * 60 * 1000, bonusCents: 0, bonusCapCents: 0,
+          id, bookingId: id, businessId: booking.businessId, lane,
+          startsAt: now, endsAt: now + 60 * 60 * 1000,
+          bonusCents: lane === "influencer" ? 2000 : 0,
+          bonusCapCents: lane === "influencer" ? 20000 : 0,
         };
         redemptions.registerCampaign(campaign);
         campaigns.set(id, campaign);
@@ -265,9 +279,10 @@ export function createDemoServer() {
         requireBusinessRole(signedIn, campaigns.get(id).businessId, "manager");
         const confirmed = [...purchases.get(id).values()];
         const booking = bookings.get(id);
-        const settlement = simulatedSettlement(booking);
+        const settlement = simulatedSettlement(booking, purchases.get(id)?.values());
         return [200, {
           confirmedCount: confirmed.length,
+          bonusSpendCents: settlement.bonusSpendCents,
           attributedSalesCents: confirmed.reduce((sum, purchase) => sum + purchase.saleCents, 0),
           unconfirmedShownCount: redemptions.countUnconfirmedShown(id),
           redemptions: confirmed,

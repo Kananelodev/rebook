@@ -89,6 +89,42 @@ test("the mentored car-wash booking leads to one counted purchase", async (t) =>
     creatorPoolCents: 45000, creatorNetCents: 36000,
     mentorShareCents: 9000, platformFeeCents: 10000,
   });
+
+  // Keep the existing production-lane assertions and exercise the influencer lane separately.
+  const influencerBooking = await call("/bookings", { token: manager, body: { deadline }, status: 201 });
+  const influencerPath = `/bookings/${influencerBooking.id}`;
+  await call(influencerPath + "/accept", { token: creator });
+  await call(influencerPath + "/approve-plan", { token: mentor });
+  await call(influencerPath + "/review-work", { token: mentor, body: file });
+  await call(influencerPath + "/deliver", { token: creator, body: file });
+  await call(influencerPath + "/approve", { token: manager });
+  const influencer = await call(influencerPath + "/campaign?lane=influencer", { token: manager, status: 201 });
+  const campaignUrl = `/campaigns/${influencer.id}`;
+  for (let index = 0; index < 11; index++) {
+    const { token: issued } = await call(campaignUrl + "/tokens", { status: 201 });
+    const purchase = { token: issued, saleCents: 8000 };
+    const confirmation = await call(campaignUrl + "/confirm", { token: cashier, body: purchase });
+    assert.equal(confirmation.bonusCents, index < 10 ? 2000 : 0);
+    if (index === 0) {
+      assert.deepEqual(await call(campaignUrl + "/confirm", { token: cashier, body: purchase }), confirmation);
+    }
+  }
+  const results = await call(campaignUrl + "/results", { method: "GET", token: manager });
+  assert.equal(results.confirmedCount, 11);
+  assert.equal(results.bonusSpendCents, 22000);
+  assert.equal(results.settlement.businessChargeCents, 77000);
+  assert.equal(results.settlement.creatorNetCents, 54000);
+  assert.equal(results.settlement.platformFeeCents, 14000);
+  const entries = await earnings();
+  const campaignJob = entries.jobs.find(({ bookingId }) => bookingId === influencerBooking.id);
+  assert.equal(campaignJob.campaignBonusCents, 20000);
+  assert.equal(campaignJob.campaignBonusNetCents, 18000);
+  assert.equal(campaignJob.creatorNetCents, 54000);
+  const campaignCsv = await fetch(base + "/earnings.csv", { headers: { authorization: `Bearer ${creator}` } });
+  assert.match(await campaignCsv.text(), /"total","simulated","","","","ZAR",100000,10000,18000,90000,2,20000,18000/);
+  const managerSettlement = await call(influencerPath + "/settlement", { method: "GET", token: manager });
+  assert.equal(managerSettlement.bonusSpendCents, 22000);
+  assert.equal(managerSettlement.simulatedChargeCents, 77000);
 });
 
 test("the Creator Vault preserves original bytes and only serves them to the owner", async (t) => {
