@@ -63,14 +63,14 @@ function EarningsView() {
   return (
     <div className="stack-lg">
       <div className="row-between">
-        <h1 className="poster" style={{ fontSize: 34 }}>Earnings</h1>
+        <h1 className="poster" style={{ fontSize: "var(--fs-headline)" }}>Earnings</h1>
         <Simulated />
       </div>
 
       <section className="tile tile-wine" style={{ position: "relative", overflow: "hidden", padding: "20px 18px 16px" }} aria-label="Total payout">
         <Sparkle size={34} color="var(--sky)" style={{ position: "absolute", right: 18, top: 16 }} />
         <p className="meta">All time · paid out</p>
-        <p className="poster" style={{ fontSize: "clamp(42px, 12vw, 56px)", marginTop: 6, textTransform: "none" }}>{money(total?.creatorNetCents ?? 0)}</p>
+        <p className="poster" style={{ fontSize: "var(--fs-page-poster)", marginTop: 6, textTransform: "none" }}>{money(total?.creatorNetCents ?? 0)}</p>
         <p className="serif-lg" style={{ marginTop: 6 }}>
           {jobCount === 0 ? "your first job will show up here" : `${jobCount} job${jobCount === 1 ? "" : "s"}, all on record`}
         </p>
@@ -83,13 +83,13 @@ function EarningsView() {
         <p className="sr-only">Payout by month: {months.map((month) => `${month.label} ${money(month.cents)}`).join(", ")}.</p>
       </section>
 
-      <p className="bubble bubble-ink" style={{ maxWidth: "none", fontSize: 13 }}>
+      <p className="bubble bubble-ink" style={{ maxWidth: "none", fontSize: "var(--fs-small)" }}>
         "Paid in cash, no record"? <span className="serif">not anymore.</span>
       </p>
 
       <section aria-labelledby="jobs-heading">
         <div className="row-between">
-          <h2 id="jobs-heading" style={{ fontSize: 16 }}>Recent jobs</h2>
+          <h2 id="jobs-heading" style={{ fontSize: "var(--fs-body)" }}>Recent jobs</h2>
           <span className="meta muted">via connect</span>
         </div>
         {data.jobs.length === 0 && held.length === 0 ? (

@@ -89,7 +89,7 @@ export function SignUp({ googleCredential = "" }: { googleCredential?: string })
           <Field label="Password" hint="At least 8 characters.">
             <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} minLength={8} required />
           </Field>
-          {config.googleClientId && !busy && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} />}
+          {config.googleClientId && <GoogleButton clientId={config.googleClientId} onCredential={createAccount} disabled={busy} />}
           </>}
           <Button type="submit" variant="primary" loading={busy} block>Create account</Button>
           {!googleCredential && <p className="small muted" style={{ textAlign: "center" }}>Already have an account? <Link to="/signin">Sign in</Link></p>}

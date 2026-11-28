@@ -37,9 +37,12 @@ export function PosterTitle({ solid, outline, as: Tag = "h1", className = "", st
  * A photo slot: `web/public/photos/<name>.jpg` (black-and-white, per the brand board) layered
  * over the halftone placeholder, so dropping a photo in needs no code change.
  */
+// Photos that exist in web/public/photos. Any other slot name shows the halftone, never a 404.
+const photos = new Set(["hero", "myths", "studio"]);
+
 export function photoFill(name?: string): CSSProperties {
-  const halftone = "radial-gradient(rgba(0,0,0,0.28) 1px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(180deg, var(--halftone-a), var(--halftone-b)) var(--halftone-mid)";
-  const src = name && (name.startsWith("/") ? name : `/photos/${name}.jpg`);
+  const halftone = "radial-gradient(color-mix(in srgb, var(--ink) 30%, transparent) 1px, transparent 1.3px) 0 0 / 5px 5px, linear-gradient(180deg, var(--halftone-a), var(--halftone-b)) var(--halftone-mid)";
+  const src = name && (name.startsWith("/") ? name : photos.has(name) ? `/photos/${name}.jpg` : undefined);
   return { background: src ? `url("${src}") center top / cover no-repeat, ${halftone}` : halftone };
 }
 

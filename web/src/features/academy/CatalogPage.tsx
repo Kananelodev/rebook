@@ -89,7 +89,7 @@ export function CoursePage() {
       <Link className="back" to="/academy" style={{ margin: 0 }}>← All courses</Link>
       <section className="stack-sm">
         <span className="course-tag">{categoryLabel(course.category)} · {levelLabel[course.level]} · Free</span>
-        <h1 style={{ fontSize: 34 }}>{course.title}</h1>
+        <h1 style={{ fontSize: "var(--fs-headline)" }}>{course.title}</h1>
         <p className="serif-lg" style={{ color: "var(--wine)", margin: 0 }}>
           taught by {course.instructorHandle ? <Link to={`/c/${course.instructorHandle}`} style={{ color: "inherit" }}>{course.instructorName}</Link> : course.instructorName}
         </p>

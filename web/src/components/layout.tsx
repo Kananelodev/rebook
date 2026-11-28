@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import { Suspense, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { canBook, isAdmin, isCreator, isManager, useAuth } from "../lib/auth.tsx";
 import type { Me } from "../lib/types.ts";
@@ -33,7 +33,7 @@ export function PublicLayout() {
         </div>
       </header>
       <main>
-        <Outlet />
+        <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
       </main>
       <footer className={`public-footer${onPoster ? " flush" : ""}`}>
         <div className="container row-between">
@@ -130,7 +130,7 @@ export function AppShell() {
           </span>
         </header>
         <main className="app-main" id="main">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
         </main>
       </div>
       <nav className="bottom-tabs" aria-label="Workspace tabs">

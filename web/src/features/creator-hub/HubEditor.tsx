@@ -294,7 +294,7 @@ function AddFromVault({ open, onClose, onAdded }: { open: boolean; onClose: () =
                     setSelected(asset.id);
                     if (!title) setTitle(asset.project ?? asset.filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
                   }} />
-                  <img src={`/api/vault/assets/${asset.id}/preview`} alt="" style={{ aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+                  <img src={`/api/vault/assets/${asset.id}/preview`} alt="" style={{ aspectRatio: "1", objectFit: "cover", borderRadius: "var(--radius-sm)" }} />
                   <span className="caption break">{asset.filename}</span>
                 </label>
               ))}
@@ -515,7 +515,10 @@ function Publish({ data, reload }: { data: HubOwnView; reload: () => void }) {
           <h2 style={{ margin: 0 }}>Ready to share?</h2>
           <ul className="checklist">
             {steps.map((step) => (
-              <li key={step.label} className={step.done ? "done" : "todo"}>{step.done ? <CheckCircleIcon /> : <CircleIcon />}{step.label}</li>
+              <li key={step.label} className={step.done ? "done" : "todo"}>
+                {step.done ? <CheckCircleIcon /> : <CircleIcon />}
+                <span><span className="sr-only">{step.done ? "Done: " : "To do: "}</span>{step.label}</span>
+              </li>
             ))}
           </ul>
           <Button variant={profile.published ? "secondary" : "primary"} loading={busy} onClick={async () => {

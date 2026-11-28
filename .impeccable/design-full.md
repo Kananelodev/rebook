@@ -155,7 +155,24 @@ OK #1E5E2E (Paid, Approved), Warn #7A4B00 (Changes requested), Error #A3122C, In
 - **Title** (800, 22–26px): section and card headings.
 - **Body** (500, 16px, 1.5): everything readable. Keep the measure under about 65ch.
 - **Accent** (Serif italic, 20–46px): taglines and one-line asides, in wine on paper and in sky on ink.
-- **Label** (Mono 10–11px, uppercase, 0.1em tracking): folios, dates, table heads and the Simulated badge.
+- **Label** (Mono 11px, uppercase, 0.1em tracking): folios, dates, table heads and the Simulated badge.
+
+**The scale** (tokens in `web/src/styles/tokens.css`; use `var(--fs-*)`, never a literal size):
+
+| Token | Size | Use |
+|---|---|---|
+| `--fs-label` | 11px | Mono caps: captions, meta, tags |
+| `--fs-micro` | 12px | Chips, badges, fine print |
+| `--fs-small` | 14px | Secondary text, hints, facts |
+| `--fs-ui` | 15px | Buttons, nav, form controls |
+| `--fs-body` | 16px | Body |
+| `--fs-lede` | 18px | Lead paragraphs, h3, lesson text |
+| `--fs-title` | 22px | h2, serif asides, card titles |
+| `--fs-figure` | 24px | Money figures, stat values, wordmark |
+| `--fs-subhead` | 28px | Large card titles, h2 on wide screens |
+| `--fs-headline` / `--fs-headline-lg` | 34 / 46px | h1 on phones / wide screens |
+| `--fs-numeral` | 60px | Step numbers, sample figures |
+| `--fs-step`, `--fs-tagline`, `--fs-display-mixed`, `--fs-display`, `--fs-page-poster`, `--fs-hero`, `--fs-band`, `--fs-poster` | fluid | Section, tagline and poster headlines (clamp values in tokens.css) |
 
 ### Named Rules
 **The Split Rule.** A poster title is one word split into a solid half and an outlined half (stroke 2–3px, tracking -0.005em on the outline so the strokes don't cross). Screen readers get the whole word through aria-label.
@@ -170,7 +187,7 @@ Mostly flat, built from tonal fields. Cards use only the soft `0 1px 2px` shadow
 
 ## Shapes
 
-Pills for every button, tab and toggle. Tiles and cards are 22px; inputs and thumbnails 12–14px. Note bubbles are 16px with one 4px corner pointing at the speaker. Photos sit in arches (999px top corners, 14–18px bottom) over a wine ellipse on dotted paper (1.3px dots on a 20px grid).
+Pills for every button, tab and toggle. Tiles and cards are 22px (`--radius-lg`); inputs and thumbnails 14px (`--radius-input`); small chips 10px (`--radius-sm`). Note bubbles are 16px with one 4px corner (`--radius-notch`) pointing at the speaker. The landing page's faux phone uses `--radius-device` (40px) and `--radius-screen` (30px). Photos sit in arches (999px top corners, 14–18px bottom) over a wine ellipse on dotted paper (1.3px dots on a 20px grid).
 
 ## Components
 

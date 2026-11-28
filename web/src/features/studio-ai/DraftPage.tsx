@@ -112,7 +112,7 @@ function PlanSummary({ plan }: { plan: PlanContent }) {
       <ol className="list" style={{ marginTop: 4 }}>
         {rows.map(([title, text], index) => (
           <li key={title} style={{ display: "flex", gap: 12, padding: "10px 0" }}>
-            <span className="meta" style={{ color: "var(--wine)", fontWeight: 700, width: 22, flex: "none", fontSize: 12 }}>{String(index + 1).padStart(2, "0")}</span>
+            <span className="meta" style={{ color: "var(--wine)", fontWeight: 700, width: 22, flex: "none", fontSize: "var(--fs-micro)" }}>{String(index + 1).padStart(2, "0")}</span>
             <span><span className="strong">{title}</span><br /><span className="small muted">{text}</span></span>
           </li>
         ))}

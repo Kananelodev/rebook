@@ -62,8 +62,8 @@ export function Academy({ audience }: { audience: Audience }) {
     <section className="section lp-academy" aria-labelledby="academy-title">
       <div className="container lp-split lp-split-flip">
         <m.div {...reveal}>
-          <span className="lp-ai-tag ink"><GradCapIcon width={14} height={14} /> Rebook Academy · free</span>
           <h2 id="academy-title" className="display">{text.title[0]} <span className="outline outline-ink">{text.title[1]}</span></h2>
+          <span className="lp-ai-tag ink"><GradCapIcon width={14} height={14} /> Rebook Academy · free</span>
           <p className="lp-sub">{text.sub}</p>
           <div className="row lp-ctas">
             <Link to={text.cta.to} className="btn btn-primary">{text.cta.label}</Link>

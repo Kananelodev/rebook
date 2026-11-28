@@ -34,7 +34,7 @@ export function JobDetail() {
             <h2 id="job-heading" style={{ margin: 0 }}>The job</h2>
             <span className="stack-sm" style={{ alignItems: "flex-end", gap: 0 }}>
               <span className="caption">BUDGET</span>
-              <span className="strong" style={{ fontSize: 22, fontVariantNumeric: "tabular-nums" }}>{money(job.budgetCents)}</span>
+              <span className="strong" style={{ fontSize: "var(--fs-title)", fontVariantNumeric: "tabular-nums" }}>{money(job.budgetCents)}</span>
             </span>
           </div>
           <span className="facts">
