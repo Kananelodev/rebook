@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, errorMessage } from "../../lib/api.ts";
 import { canBook, isManager, useAuth } from "../../lib/auth.tsx";
 import { money, todayIso } from "../../lib/format.ts";
-import type { BookingView, BriefContent, Draft, PublicHub } from "../../lib/types.ts";
+import type { BookingView, BriefContent, Draft, PublicHub, TrustStatus } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { LockIcon } from "../../components/icons.tsx";
 import { Button, ErrorState, Field, MoneySummary, Notice, PageLoader, Simulated } from "../../components/ui.tsx";
@@ -15,6 +15,7 @@ export function BookService() {
   const { data: hub, error, loading } = useApi<PublicHub>(`/public/creators/${encodeURIComponent(handle)}`);
   const manager = isManager(me);
   const { data: drafts } = useApi<Draft<BriefContent>[]>(manager ? "/studio/drafts" : null);
+  const { data: trust } = useApi<TrustStatus>(canBook(me) ? "/trust/me" : null);
   const briefs = (drafts ?? []).filter((draft) => draft.kind === "brief" && draft.status === "approved");
   const [deadline, setDeadline] = useState(todayIso(7));
   const [requirements, setRequirements] = useState("");
@@ -53,6 +54,9 @@ export function BookService() {
           <h1>Book {hub.displayName}</h1>
           <p className="muted">{service.title}</p>
         </div>
+        {trust && trust.level === 0 && (
+          <Notice tone="warning">Creators accept bookings from people they can trust. <Link to="/app/verify">Confirm your email and phone</Link> first; it takes a minute.</Notice>
+        )}
         {!canBook(me) ? (
           <Notice tone="warning">
             Bookings are made from a business or individual client account. You're signed in as {me?.displayName}.{" "}

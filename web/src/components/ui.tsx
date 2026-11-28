@@ -209,3 +209,14 @@ export function BookingStepper({ status }: { status: BookingStatus }) {
     </ol>
   );
 }
+
+/** Trust badge: shown wherever a person or business has passed verification. */
+export function VerifiedBadge({ kind = "id", verified }: { kind?: "id" | "business"; verified?: boolean }) {
+  if (!verified) return null;
+  return (
+    <span className="badge-verified" title={kind === "business"
+      ? "Business registration checked by Rebook" : "Identity checked by Rebook"}>
+      <CheckIcon />{kind === "business" ? "Business verified" : "ID verified"}
+    </span>
+  );
+}

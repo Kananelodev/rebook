@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { money } from "../../lib/format.ts";
 import type { PublicHub } from "../../lib/types.ts";
 import { ExternalIcon, ImageIcon } from "../../components/icons.tsx";
-import { EmptyState } from "../../components/ui.tsx";
+import { EmptyState, VerifiedBadge } from "../../components/ui.tsx";
 import { Sparkle, Stage } from "../../components/brand.tsx";
 
 /**
@@ -19,6 +19,7 @@ export function HubView({ hub, preview = false }: { hub: PublicHub; preview?: bo
 
       <section className="stack-sm" style={{ gap: 4 }}>
         <h1 style={{ fontSize: 32 }}>{hub.displayName}</h1>
+        {hub.idVerified && <div><VerifiedBadge verified /></div>}
         {hub.discipline && <p className="serif-lg" style={{ color: "var(--wine)" }}>{hub.discipline.toLowerCase()}</p>}
         {hub.location && <p className="meta muted">{hub.location}</p>}
         {hub.sample && <p className="meta" style={{ color: "var(--wine)" }}>Sample profile · AI-generated photos</p>}

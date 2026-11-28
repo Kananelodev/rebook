@@ -12,7 +12,7 @@ export function safeNext(next: string | null): string {
 }
 
 const roleLabel: Record<Role, string> = {
-  learner: "Learner", creator: "Creator", client: "Client", manager: "Business manager", cashier: "Cashier",
+  learner: "Learner", creator: "Creator", client: "Client", manager: "Business manager", cashier: "Cashier", admin: "Rebook admin",
 };
 
 export function SignIn() {

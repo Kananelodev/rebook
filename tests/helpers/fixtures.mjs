@@ -31,3 +31,19 @@ export function testWorld() {
   const vault = createVault(db, store);
   return { db, store, accounts, vault, actor: (id) => accounts.loadActor(id) };
 }
+
+/** A valid South African ID number (correct Luhn check digit) for tests. Fictional. */
+export function saIdNumber(yymmdd = "900101", sequence = "5009", citizenship = "0") {
+  const body = `${yymmdd}${sequence}${citizenship}8`;
+  for (let check = 0; check <= 9; check++) {
+    const digits = body + check;
+    let sum = 0;
+    for (let index = 0; index < 13; index++) {
+      let digit = Number(digits[12 - index]);
+      if (index % 2 === 1) { digit *= 2; if (digit > 9) digit -= 9; }
+      sum += digit;
+    }
+    if (sum % 10 === 0) return digits;
+  }
+  throw new Error("unreachable");
+}

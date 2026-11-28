@@ -52,6 +52,43 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await creator.getByRole("button", { name: "Publish to portfolio" }).click();
   await expect(creator.getByText("Published to your portfolio.")).toBeVisible();
 
+  // Trust: a creator must be verified before offering services
+  await creator.goto("/app/verify");
+  await creator.getByRole("button", { name: "Send code" }).first().click();
+  const emailCode = (await creator.locator(".notice strong.mono").textContent())!.trim();
+  await creator.locator(".code-input").fill(emailCode);
+  await creator.getByRole("button", { name: "Confirm" }).click();
+  await expect(creator.getByText(/Email confirmed: /)).toBeVisible();
+  await creator.getByLabel("Mobile number").fill("082 555 0101");
+  await creator.getByRole("button", { name: "Send code" }).click();
+  const phoneCode = (await creator.locator(".notice strong.mono").textContent())!.trim();
+  await creator.locator(".code-input").fill(phoneCode);
+  await creator.getByRole("button", { name: "Confirm" }).click();
+  await expect(creator.getByText(/Mobile number confirmed: /)).toBeVisible();
+  await creator.getByLabel("Full legal name").fill("Ayanda Zulu");
+  await creator.getByLabel("South African ID number").fill("9001015009086");
+  await creator.getByRole("checkbox").check();
+  await creator.getByRole("button", { name: "Continue" }).click();
+  await creator.locator('input[type="file"]').nth(0).setInputFiles(fixture("launch-day.png"));
+  await expect(creator.getByText("Uploaded. Choose another file to replace it.")).toBeVisible();
+  await creator.locator('input[type="file"]').nth(1).setInputFiles(fixture("final-photos.png"));
+  await expect(creator.getByText("Uploaded. Choose another file to replace it.")).toHaveCount(2);
+  await creator.getByRole("button", { name: "Submit for review" }).click();
+  await expect(creator.getByText(/with a Rebook reviewer/)).toBeVisible();
+  await shot(creator, "03a-verify");
+
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/signin");
+  await admin.getByRole("listitem").filter({ hasText: "Rebook admin" }).getByRole("button", { name: "Continue" }).click();
+  await admin.goto("/app/admin/verifications");
+  await expect(admin.getByRole("heading", { name: "Ayanda Zulu" })).toBeVisible();
+  await expect(admin.locator("img.doc-preview")).toHaveCount(2);
+  await shot(admin, "03b-admin-review");
+  await admin.getByRole("button", { name: "Approve" }).click();
+  await expect(admin.getByText(/approved. Documents deleted/)).toBeVisible();
+
+  await creator.goto("/app/hub");
+  await expect(creator.getByText("Verify your ID")).toHaveCount(0);
   await creator.getByRole("tab", { name: /Services/ }).click();
   await creator.getByRole("button", { name: "Add service" }).first().click();
   const dialog = creator.getByRole("dialog");

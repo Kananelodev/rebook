@@ -24,6 +24,12 @@ A creator's professional identity and income history live on Rebook, not on a so
 ## Capabilities and Constraints
 Real in the MVP:
 - Email and password accounts as a creator, business or individual client; fictional demo profiles behind `DEMO_MODE`.
+- **Trust and verification (marketplace core):**
+  - Email and phone codes. In demo mode the code is shown on screen, standing in for a real inbox and SMS.
+  - **ID verification:** a valid SA ID number (checksum, age 18+) plus an ID photo and a selfie, **reviewed by a Rebook admin**. Documents are deleted after the decision.
+  - **Business verification:** a CIPC number plus proof, after the manager's own ID check, also admin-reviewed.
+  - Only ID-verified creators can publish services, and only contact-verified people can book.
+  - Profiles can be reported, and admins can hide them.
 - **Vault:** private uploads of up to 5 MB each, free tier 100 files or 50 MB; server SHA-256 fingerprint and upload time; download; JSON export; an in-browser check.
 - **Creator Hub:** profile, portfolio published from the Vault only with explicit permission (as a re-encoded copy with metadata stripped), priced services, a public link `/c/:handle`, and a directory.
 - **Studio AI:** creator production plans (outline, checklist, schedule, clip ideas, per-platform captions) and business briefs, through Gemini with an editable template fallback. Drafts are approved before use.
@@ -32,7 +38,7 @@ Real in the MVP:
 
 Not in the MVP. Never claim these:
 - Pricing or a Pro plan (undecided)
-- Vetted or verified creators
+- Automated ID checks or checks against government databases (verification is a manual admin review), and "vetted for quality" (we verify identity, not talent)
 - Refunds or money-back guarantees
 - Businesses posting jobs
 - AI suggesting prices, fees or payouts

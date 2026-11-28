@@ -7,7 +7,7 @@ import {
 import { creatorEarnings, earningsCsv, requesterPayments, simulatedSettlement } from "../domains/payments/settlement.mjs";
 import { imageType, maxAssetBytes, VaultError } from "../domains/vault/vault.ts";
 
-export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, campaigns }) {
+export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, campaigns, trust }) {
   function load(ctx) {
     const booking = bookings.get(ctx.params.id);
     if (!booking) throw notFound("That booking does not exist.");
@@ -40,6 +40,13 @@ export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, 
         ? { kind: "business", name: accounts.businessName(booking.businessId) ?? "Business" }
         : { kind: "client", name: names.get(booking.clientId) ?? "Client" },
       mentorId: booking.mentorship?.mentorId ?? null,
+      // Trust signals both sides see before committing.
+      trust: {
+        creatorIdVerified: trust.isIdVerified(booking.creatorId),
+        requester: booking.businessId
+          ? { kind: "business", verified: trust.isBusinessVerified(booking.businessId) }
+          : { kind: "client", verified: trust.isIdVerified(booking.clientId) },
+      },
       history: booking.history.map((entry) => ({ ...entry, byName: names.get(entry.by) ?? "Someone" })),
       deliverables: booking.deliverables.map((deliverable) => {
         const metadata = vault.metadataUnchecked(deliverable.fileRef);
@@ -103,6 +110,9 @@ export function bookingRoutes(router, { accounts, vault, hub, studio, bookings, 
   /** Book a published Creator Hub service. Price and terms come from the server, never the client. */
   router.post("/api/bookings", async (ctx) => {
     const actor = ctx.actor();
+    if (!trust.isContactVerified(actor.userId)) {
+      throw new BookingError("FORBIDDEN", "Verify your email and phone before booking, so the creator knows you're real.");
+    }
     const body = await readJson(ctx.request, 8 * 1024);
     if (typeof body.handle !== "string" || typeof body.serviceId !== "string" || typeof body.deadline !== "string") {
       throw new BookingError("VALIDATION", "Choose a service and a deadline.");
