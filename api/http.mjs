@@ -61,6 +61,24 @@ export const image = (content, type, cache = "private, no-store") => [200, conte
   "content-type": type, "cache-control": cache, "content-security-policy": "default-src 'none'; sandbox",
 }];
 
+/** Fixed-window rate limiter keyed by any string (IP, email, user). In memory, per process. */
+export function createLimiter({
+  max = 10, windowMs = 15 * 60 * 1000, message = "Too many attempts. Wait a few minutes and try again.",
+} = {}) {
+  const hits = new Map();
+  return (key) => {
+    const now = Date.now();
+    const entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+      if (hits.size > 10_000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
+      return;
+    }
+    entry.count += 1;
+    if (entry.count > max) throw new HttpError("RATE_LIMITED", message, 429);
+  };
+}
+
 export function parseCookies(header = "") {
   const cookies = {};
   for (const part of header.split(";")) {

@@ -106,7 +106,7 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
     let cachedActor;
     const ctx = {
       request, url, params: found.params, token,
-      ip: request.socket.remoteAddress ?? "",
+      ip: (config.trustProxy && String(request.headers["x-forwarded-for"] ?? "").split(",")[0].trim()) || request.socket.remoteAddress || "",
       actor: () => (cachedActor ??= accounts.authenticate(token)),
       optionalActor: () => {
         try {
@@ -146,7 +146,14 @@ export function createApp({ config = loadConfig(), db, store, ai, log = console 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = loadConfig();
-  createApp({ config }).listen(config.port, config.host, () => {
+  const db = openDb(config.dbFile);
+  const store = createDiskStore(config.uploadsDir);
+  if (config.seedOnStart) {
+    // Safe to repeat: it skips demo data that already exists.
+    const { seed } = await import("../db/seeds/seed.mjs");
+    console.log((await seed(db, store)) ? "Loaded the fictional demo data." : "Demo data already present.");
+  }
+  createApp({ config, db, store }).listen(config.port, config.host, () => {
     console.log(`Rebook API listening on http://${config.host}:${config.port}` +
       ` (demo profiles ${config.demoMode ? "on" : "off"}, Studio AI ${config.ai.disabled || !config.ai.apiKey ? "template only" : "Gemini"})`);
   });

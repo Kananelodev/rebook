@@ -26,6 +26,11 @@ export function loadConfig(overrides = {}) {
     webDist: resolve(repoRoot, "web/dist"),
     // The seeded fictional profiles can be picked without a password only in demo mode.
     demoMode: flag("DEMO_MODE", !production),
+    // Behind Vercel/Render, the visitor's address is the first X-Forwarded-For entry.
+    trustProxy: flag("TRUST_PROXY"),
+    // Load the fictional demo data on start (safe to repeat). Defaults to on in demo mode.
+    seedOnStart: flag("SEED_ON_START", flag("DEMO_MODE", !production)),
+    studioDraftsPerHour: Number(process.env.STUDIO_DRAFTS_PER_HOUR || 20),
     ai: {
       disabled: flag("AI_DISABLED"),
       apiKey: process.env.GEMINI_API_KEY || "",

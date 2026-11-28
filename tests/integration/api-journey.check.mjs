@@ -14,11 +14,11 @@ const quietLog = { warn() {}, error: console.error };
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
-async function startApp(t, { demoMode = true } = {}) {
+async function startApp(t, { demoMode = true, overrides = {} } = {}) {
   const db = openDb(":memory:");
   const store = createMemoryStore();
   await seed(db, store);
-  const config = loadConfig({ demoMode, webDist: "does-not-exist" });
+  const config = loadConfig({ demoMode, webDist: "does-not-exist", ...overrides });
   const server = createApp({ config, db, store, ai: disabledAi, log: quietLog });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -26,9 +26,10 @@ async function startApp(t, { demoMode = true } = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   /** A browser-like client that keeps its session cookie. */
-  function client() {
+  function client(defaults = {}) {
     let cookie = "";
     async function call(path, { method = "GET", json, body, headers = {}, status } = {}) {
+      headers = { ...defaults, ...headers };
       const response = await fetch(base + path, {
         method,
         headers: {
@@ -296,4 +297,27 @@ test("fictional creator profiles use the provided demo portraits and portfolio p
   assert.equal(audioPage.avatarUrl, "/assets/avatars/naledi-khumalo.jpg");
   assert.equal(audioPage.items.length, 1);
   assert.equal((await naledi.get("/api/vault/assets")).assets[0].filename, "studio-session.jpg");
+});
+
+test("Studio drafts are limited per user per hour", async (t) => {
+  const { client } = await startApp(t, { overrides: { studioDraftsPerHour: 2 } });
+  const thando = client();
+  await thando.demo("demo-thando");
+  const draft = { kind: "production_plan", input: { project: "Shoot", goal: "Grow" } };
+  await thando.post("/api/studio/drafts", draft, 201);
+  await thando.post("/api/studio/drafts", draft, 201);
+  const limited = await thando.call("/api/studio/drafts", { method: "POST", json: draft, status: 429 });
+  assert.match(limited.data.message, /lot of drafts/);
+  const naledi = client();
+  await naledi.demo("demo-naledi");
+  await naledi.post("/api/studio/drafts", draft, 201); // a different user has their own allowance
+});
+
+test("behind a proxy, sign-in limits count each visitor, not the proxy", async (t) => {
+  const { client } = await startApp(t, { overrides: { trustProxy: true } });
+  const attempt = (ip, status) => client({ "x-forwarded-for": `${ip}, 10.0.0.1` })
+    .call("/api/auth/signin", { method: "POST", json: { email: `${ip}@example.com`, password: "wrong-password" }, status });
+  for (let index = 0; index < 10; index++) await attempt("198.51.100.7", 401);
+  await attempt("198.51.100.7", 429);
+  await attempt("203.0.113.9", 401); // another visitor behind the same proxy is unaffected
 });
