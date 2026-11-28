@@ -33,7 +33,7 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await expect(creator.getByText("Profile saved.")).toBeVisible();
 
   // Vault: upload an original and see its server fingerprint
-  await creator.getByRole("link", { name: "Vault" }).click();
+  await creator.goto("/app/vault");
   await creator.getByLabel("File", { exact: false }).first().setInputFiles(fixture("launch-day.png"));
   await creator.getByLabel("Project").fill("Launch day");
   await creator.getByRole("button", { name: "Upload to Vault" }).click();
@@ -149,9 +149,64 @@ test("a creator goes from sign-up to a simulated payout", async ({ browser }) =>
   await expect(business.getByText("Total charged")).toBeVisible();
   await expect(business.getByText("R 495.00")).toBeVisible();
 
+  // Business reviews the creator; the review shows on the public Hub
+  await business.getByRole("radio", { name: "5 stars" }).click();
+  await business.getByLabel("What should others know?").fill("Beautiful menu photos, delivered early.");
+  await business.getByRole("button", { name: "Post review" }).click();
+  await expect(business.getByText("Thanks! Your review is on their Creator Hub.")).toBeVisible();
+  await business.goto(`/c/${handle}`);
+  await expect(business.getByText("Beautiful menu photos, delivered early.")).toBeVisible();
+
   // Creator sees the simulated payout: R450 − 10% = R405
   await creator.goto("/app/earnings");
   await expect(creator.getByText("R 405.00").first()).toBeVisible();
   await expect(creator.getByText("Simulated").first()).toBeVisible();
   await shot(creator, "08-earnings");
+});
+
+test("a verified business posts a job, a verified creator applies, and the business hires", async ({ browser }) => {
+  const title = `Valet bay launch ${Date.now().toString(36)}`;
+  const business = await (await browser.newContext()).newPage();
+  await business.goto("/signin");
+  await business.getByRole("listitem").filter({ hasText: "Sipho Dlamini" }).getByRole("button", { name: "Continue" }).click();
+  await business.getByRole("link", { name: "Jobs" }).last().click();
+  await business.getByRole("link", { name: "Post a job" }).first().click();
+  await business.getByLabel("Job title").fill(title);
+  await business.getByLabel("Category").selectOption("videography");
+  await business.getByLabel("What do you need?").fill("A 30-second vertical video of our new valet bay for TikTok.");
+  await business.getByLabel("Budget").fill("1800");
+  await business.getByLabel("Province").selectOption("Gauteng");
+  await business.getByLabel("What you'll receive").fill("One 30s 9:16 video");
+  await business.getByLabel("Usage rights").fill("Social media, 12 months");
+  await business.getByRole("button", { name: "Post job" }).click();
+  await expect(business.getByRole("heading", { name: title })).toBeVisible();
+  await expect(business.getByText("No applications yet")).toBeVisible();
+  await shot(business, "09-job-posted");
+
+  const creator = await (await browser.newContext()).newPage();
+  await creator.goto("/signin");
+  await creator.getByRole("listitem").filter({ hasText: "Thando Mokoena" }).getByRole("button", { name: "Continue" }).click();
+  await creator.getByRole("link", { name: "Jobs" }).last().click();
+  await creator.getByRole("button", { name: "Video", exact: true }).click();
+  await creator.getByRole("link", { name: new RegExp(title) }).click();
+  await creator.getByLabel("Your price").fill("1650");
+  await creator.getByLabel("Why you?").fill("I shoot vertical promos for car washes every month.");
+  await creator.getByRole("button", { name: "Send application" }).click();
+  await expect(creator.getByText(/will review your application/)).toBeVisible();
+  await shot(creator, "10-applied");
+
+  await business.reload();
+  await expect(business.getByText("Thando Mokoena")).toBeVisible();
+  await expect(business.getByText("ID verified").first()).toBeVisible();
+  await shot(business, "11-applicants");
+  await business.getByRole("button", { name: "Hire for R 1 650.00" }).click();
+  await business.getByRole("dialog").getByRole("button", { name: "Send booking" }).click();
+  await expect(business).toHaveURL(/\/app\/bookings\//);
+  await expect(business.getByText("Waiting for Thando Mokoena to accept.")).toBeVisible();
+
+  // The directory filters by category and shows ratings
+  await business.goto("/creators?category=audio");
+  await expect(business.getByText("Naledi Khumalo")).toBeVisible();
+  await expect(business.getByText("Thando Mokoena")).toHaveCount(0);
+  await shot(business, "12-directory-filtered");
 });

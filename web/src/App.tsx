@@ -21,6 +21,9 @@ import { BookService } from "./features/marketplace/BookService.tsx";
 import { BookingsPage } from "./features/marketplace/BookingsPage.tsx";
 import { BookingDetail } from "./features/marketplace/BookingDetail.tsx";
 import { EarningsPage } from "./features/earnings/EarningsPage.tsx";
+import { JobsPage } from "./features/jobs/JobsPage.tsx";
+import { NewJobPage } from "./features/jobs/NewJobPage.tsx";
+import { JobDetail } from "./features/jobs/JobDetail.tsx";
 import { PaymentsPage } from "./features/earnings/PaymentsPage.tsx";
 
 function ScrollToTop() {
@@ -55,6 +58,9 @@ export function App() {
               <Route path="hub" element={<HubEditor />} />
               <Route path="studio" element={<StudioPage />} />
               <Route path="studio/:id" element={<DraftPage />} />
+              <Route path="jobs" element={<JobsPage />} />
+              <Route path="jobs/new" element={<NewJobPage />} />
+              <Route path="jobs/:id" element={<JobDetail />} />
               <Route path="bookings" element={<BookingsPage />} />
               <Route path="bookings/:id" element={<BookingDetail />} />
               <Route path="earnings" element={<EarningsPage />} />

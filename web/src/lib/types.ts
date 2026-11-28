@@ -35,6 +35,8 @@ export interface Profile {
   location: string;
   bio: string;
   links: { label: string; url: string }[];
+  category?: string;
+  province?: string;
   published: boolean;
 }
 
@@ -56,6 +58,7 @@ export interface Service {
   deliverables: string;
   usageRights: string;
   turnaroundDays: number;
+  category?: string;
   published?: boolean;
 }
 
@@ -76,6 +79,9 @@ export interface PublicHub {
   bio: string;
   links: { label: string; url: string }[];
   completedJobs: number;
+  category?: string;
+  province?: string;
+  reviews?: ReviewSummary;
   idVerified?: boolean;
   sample?: boolean;
   items: { id: string; title: string; caption: string; mediaUrl: string }[];
@@ -91,7 +97,71 @@ export interface CreatorCard {
   fromPriceCents: number | null;
   coverUrl: string | null;
   idVerified?: boolean;
+  categories?: string[];
+  province?: string;
+  completedJobs?: number;
+  rating?: number | null;
+  reviewCount?: number;
 }
+
+export interface Review {
+  bookingId: string;
+  rating: number;
+  comment: string;
+  reply?: string;
+  reviewerName?: string;
+  createdAt: string;
+}
+
+export interface ReviewSummary { count: number; average: number | null; recent: Review[] }
+
+export type JobStatus = "open" | "hired" | "closed";
+export type ApplicationStatus = "submitted" | "shortlisted" | "hired" | "declined" | "withdrawn";
+
+export interface Job {
+  id: string;
+  businessId: string;
+  businessName?: string;
+  title: string;
+  category: string;
+  description: string;
+  briefId?: string;
+  budgetCents: number;
+  deadline: string;
+  location: string;
+  province: string;
+  deliverables: string;
+  usageRights: string;
+  status: JobStatus;
+  bookingId?: string;
+  createdAt: string;
+  applicationCount?: number;
+}
+
+export interface Application {
+  id: string;
+  jobId: string;
+  creatorId: string;
+  note: string;
+  quoteCents: number;
+  portfolio: string[];
+  status: ApplicationStatus;
+  createdAt: string;
+}
+
+export interface Applicant extends Application {
+  creator: { name: string; handle: string | null; idVerified: boolean; completedJobs: number; rating: number | null; reviewCount: number };
+  portfolioUrls: string[];
+}
+
+export interface JobView {
+  job: Job;
+  viewerRole: "business" | "creator";
+  applications: Applicant[];
+  myApplication: Application | null;
+}
+
+export interface MyApplication extends Application { jobTitle: string; jobStatus: JobStatus; businessName: string }
 
 export type BookingStatus = "requested" | "accepted" | "delivered" | "changes_requested" | "approved";
 
@@ -123,7 +193,8 @@ export interface BookingView {
     platformFeeCents?: number; mentorShareCents?: number; campaignBonusNetCents?: number; payoutCents?: number;
     bookingFeeCents?: number; bonusSpendCents?: number; chargeCents?: number;
   };
-  actions: { accept: boolean; deliver: boolean; approve: boolean; requestChanges: boolean };
+  review?: Review | null;
+  actions: { accept: boolean; deliver: boolean; approve: boolean; requestChanges: boolean; review?: boolean; replyToReview?: boolean };
 }
 
 export interface BookingSummary {

@@ -34,7 +34,7 @@ export function hubRoutes(router, { hub }) {
   });
 
   // Public, no sign-in needed
-  router.get("/api/public/creators", (ctx) => [200, hub.listPublic(ctx.url.searchParams.get("q") ?? "")]);
+  router.get("/api/public/creators", (ctx) => [200, hub.listPublic(Object.fromEntries(ctx.url.searchParams))]);
   router.get("/api/public/creators/:handle", (ctx) => [200, hub.publicProfile(ctx.params.handle)]);
   router.get("/api/public/media/:id", (ctx) => {
     const media = hub.publicMedia(ctx.params.id);

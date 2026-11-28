@@ -6,7 +6,8 @@ import type { BookingView } from "../../lib/types.ts";
 import { useApi } from "../../lib/useApi.ts";
 import { DownloadIcon, FingerprintIcon, LockIcon, UploadIcon } from "../../components/icons.tsx";
 import {
-  BookingStepper, Button, ErrorState, Field, Modal, MoneySummary, Notice, PageHead, PageLoader, Simulated, StatusChip, useToast, VerifiedBadge,
+  BookingStepper, Button, ErrorState, Field, Modal, MoneySummary, Notice, PageHead, PageLoader, Rating, Simulated, StarInput, StatusChip,
+  useToast, VerifiedBadge,
 } from "../../components/ui.tsx";
 
 const imageName = /\.(png|jpe?g|webp|gif)$/i;
@@ -36,6 +37,7 @@ export function BookingDetail() {
         </div>
 
         <Actions booking={booking} onChange={setData} />
+        {booking.status === "approved" && <ReviewSection booking={booking} onChange={setData} />}
 
         <section className="card stack" aria-labelledby="terms-heading">
           <div className="row-between">
@@ -142,6 +144,69 @@ function Actions({ booking, onChange }: { booking: BookingView; onChange: (b: Bo
               if (await run("request-changes", "Change request sent.", { note })) setChangesOpen(false);
             }} />
         </>
+      )}
+    </section>
+  );
+}
+
+/** After approval: the client rates the work once; the creator can reply once. */
+function ReviewSection({ booking, onChange }: { booking: BookingView; onChange: (b: BookingView) => void }) {
+  const toast = useToast();
+  const [rating, setRating] = useState(0);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const { review, actions } = booking;
+  const creator = booking.viewerRole === "creator";
+  if (!review && !actions.review) {
+    return creator ? <p className="muted small">{booking.requester.name} hasn't left a review yet.</p> : null;
+  }
+
+  async function send(path: string, json: unknown, done: string) {
+    setBusy(true);
+    setProblem("");
+    try {
+      onChange(await api<BookingView>(`/bookings/${booking.id}/${path}`, { method: "POST", json }));
+      toast(done);
+      setText("");
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!review) {
+    return (
+      <form className="card stack" aria-labelledby="review-heading"
+        onSubmit={(event) => { event.preventDefault(); void send("review", { rating, comment: text.trim() }, "Thanks! Your review is on their Creator Hub."); }}>
+        <h2 id="review-heading" style={{ margin: 0 }}>How did {booking.creator.name} do?</h2>
+        <p className="muted small">Your review shows on their public page and helps other businesses hire with confidence. You can only review once.</p>
+        {problem && <Notice tone="error">{problem}</Notice>}
+        <StarInput value={rating} onChange={setRating} />
+        <Field label="What should others know?" optional>
+          <textarea className="textarea" value={text} maxLength={600} onChange={(e) => setText(e.target.value)}
+            placeholder="On time, easy to work with, and our customers loved the photos." />
+        </Field>
+        <div><Button type="submit" variant="primary" loading={busy} disabled={!rating}>Post review</Button></div>
+      </form>
+    );
+  }
+
+  return (
+    <section className="card stack" aria-labelledby="review-heading">
+      <h2 id="review-heading" style={{ margin: 0 }}>{creator ? `${booking.requester.name}'s review` : "Your review"}</h2>
+      <Rating value={review.rating} count={1} size={18} />
+      {review.comment && <blockquote className="review-quote">“{review.comment}”</blockquote>}
+      {review.reply && <p className="review-reply"><span className="strong">{booking.creator.name} replied:</span> {review.reply}</p>}
+      {actions.replyToReview && (
+        <form className="stack-sm" onSubmit={(event) => { event.preventDefault(); void send("review/reply", { reply: text.trim() }, "Reply posted."); }}>
+          {problem && <Notice tone="error">{problem}</Notice>}
+          <Field label="Reply publicly" optional hint="One reply, shown under the review on your Creator Hub.">
+            <textarea className="textarea" value={text} maxLength={400} onChange={(e) => setText(e.target.value)} placeholder="Thank you! It was a pleasure." />
+          </Field>
+          <div><Button type="submit" loading={busy} disabled={!text.trim()}>Post reply</Button></div>
+        </form>
       )}
     </section>
   );

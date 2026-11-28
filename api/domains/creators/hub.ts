@@ -11,6 +11,8 @@ import type { Db } from "../../adapters/db.ts";
 import type { BlobStore } from "../../adapters/storage.ts";
 import { type Actor, requireRole } from "../accounts/accounts.ts";
 import { imageType, type Vault } from "../vault/vault.ts";
+import { isCategory, isProvince } from "../marketplace/catalog.ts";
+import { createReviews } from "../marketplace/reviews.ts";
 
 type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT" | "FORBIDDEN";
 
@@ -36,6 +38,8 @@ export interface Profile {
   location: string;
   bio: string;
   links: ProfileLink[];
+  category: string;
+  province: string;
   published: boolean;
   updatedAt: string;
 }
@@ -59,6 +63,7 @@ export interface Service {
   deliverables: string;
   usageRights: string;
   turnaroundDays: number;
+  category: string;
   published: boolean;
 }
 
@@ -94,6 +99,18 @@ function links(value: unknown): ProfileLink[] {
   });
 }
 
+function optionalCategory(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (!isCategory(value)) throw new HubError("VALIDATION", "Choose a category from the list.");
+  return value;
+}
+
+function optionalProvince(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (!isProvince(value)) throw new HubError("VALIDATION", "Choose a province from the list.");
+  return value;
+}
+
 function bool(value: unknown, field: string): boolean {
   if (typeof value !== "boolean") throw new HubError("VALIDATION", `Say whether ${field}.`);
   return value;
@@ -106,6 +123,8 @@ const toProfile = (row: Record<string, unknown>): Profile => ({
   location: String(row.location),
   bio: String(row.bio),
   links: JSON.parse(String(row.links)),
+  category: String(row.category ?? ""),
+  province: String(row.province ?? ""),
   published: row.published === 1,
   updatedAt: String(row.updated_at),
 });
@@ -129,6 +148,7 @@ const toService = (row: Record<string, unknown>): Service => ({
   deliverables: String(row.deliverables),
   usageRights: String(row.usage_rights),
   turnaroundDays: Number(row.turnaround_days),
+  category: String(row.category ?? ""),
   published: row.published === 1,
 });
 
@@ -159,6 +179,7 @@ const openTrust: HubTrust = { isIdVerified: () => true };
 
 export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust, { reviewEnabled = false } = {}) {
   const isIdVerified = (userId: string) => trust.isIdVerified(userId);
+  const reviews = createReviews(db);
   /** Creator review (when enabled): a reviewer has approved this creator's work before anything goes public. */
   function requirePublishingReview(actor: Actor) {
     if (!reviewEnabled || db.prepare("SELECT is_demo FROM users WHERE id = ?").get(actor.userId)?.is_demo) return;
@@ -227,6 +248,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       deliverables: text(input.deliverables, "the deliverables", 300, { required: true, multiline: true }),
       usageRights: text(input.usageRights, "the usage rights", 300, { required: true, multiline: true }),
       turnaroundDays: turnaroundDays as number,
+      category: optionalCategory(input.category),
     };
   }
 
@@ -265,14 +287,16 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
         location: text(input.location, "your location", 80),
         bio: text(input.bio, "your bio", 1000, { multiline: true }),
         links: links(input.links),
+        category: optionalCategory(input.category),
+        province: optionalProvince(input.province),
       };
-      db.prepare(`INSERT INTO creator_profiles (user_id, handle, display_name, discipline, location, bio, links, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      db.prepare(`INSERT INTO creator_profiles (user_id, handle, display_name, discipline, location, bio, links, category,
+        province, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET handle = excluded.handle, display_name = excluded.display_name,
           discipline = excluded.discipline, location = excluded.location, bio = excluded.bio,
-          links = excluded.links, updated_at = excluded.updated_at`)
+          links = excluded.links, category = excluded.category, province = excluded.province, updated_at = excluded.updated_at`)
         .run(actor.userId, handle, values.displayName, values.discipline, values.location, values.bio,
-          JSON.stringify(values.links), now.toISOString());
+          JSON.stringify(values.links), values.category, values.province, now.toISOString());
       return toProfile(profileRow(actor.userId)!);
     },
 
@@ -360,9 +384,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       const published = input.published === true;
       if (published) requirePublishable(actor);
       db.prepare(`INSERT INTO services (id, creator_id, title, description, price_cents, currency, deliverables,
-        usage_rights, turnaround_days, published, created_at) VALUES (?, ?, ?, ?, ?, 'ZAR', ?, ?, ?, ?, ?)`)
+        usage_rights, turnaround_days, category, published, created_at) VALUES (?, ?, ?, ?, ?, 'ZAR', ?, ?, ?, ?, ?, ?)`)
         .run(id, actor.userId, values.title, values.description, values.priceCents, values.deliverables,
-          values.usageRights, values.turnaroundDays, published ? 1 : 0, now.toISOString());
+          values.usageRights, values.turnaroundDays, values.category, published ? 1 : 0, now.toISOString());
       return toService(ownedService(actor, id));
     },
 
@@ -370,9 +394,9 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       ownedService(actor, id);
       const values = serviceInput(input);
       db.prepare(`UPDATE services SET title = ?, description = ?, price_cents = ?, deliverables = ?,
-        usage_rights = ?, turnaround_days = ? WHERE id = ?`)
+        usage_rights = ?, turnaround_days = ?, category = ? WHERE id = ?`)
         .run(values.title, values.description, values.priceCents, values.deliverables,
-          values.usageRights, values.turnaroundDays, id);
+          values.usageRights, values.turnaroundDays, values.category, id);
       return toService(ownedService(actor, id));
     },
 
@@ -416,9 +440,12 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
         displayName: profile.displayName,
         discipline: profile.discipline,
         location: profile.location,
+        category: profile.category,
+        province: profile.province,
         bio: profile.bio,
         links: profile.links,
         completedJobs,
+        reviews: reviews.summary(String(row.user_id)),
         items,
         services,
       };
@@ -433,26 +460,63 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
       return row && content ? { content, contentType: "image/jpeg" } : undefined;
     },
 
-    /** Directory cards for every public Creator Hub. */
-    listPublic(query = "") {
-      const term = `%${query.trim().toLowerCase().replace(/[%_]/g, "")}%`;
-      return db.prepare(`SELECT p.user_id, p.handle, p.display_name, p.discipline, p.location,
+    /**
+     * Directory cards for public Creator Hubs, with marketplace filters:
+     * text, category (profile or any service), province, verified only and a
+     * price ceiling; sorted by rating, completed jobs, price or newest.
+     */
+    listPublic(filters: string | Record<string, unknown> = {}) {
+      const f = typeof filters === "string" ? { q: filters } : filters;
+      const term = `%${String(f.q ?? "").trim().toLowerCase().replace(/[%_]/g, "")}%`;
+      const rows = db.prepare(`SELECT p.user_id, p.handle, p.display_name, p.discipline, p.location, p.category, p.province,
+          p.updated_at,
           (SELECT MIN(price_cents) FROM services s WHERE s.creator_id = p.user_id AND s.published = 1) AS from_cents,
+          (SELECT group_concat(DISTINCT s.category) FROM services s WHERE s.creator_id = p.user_id AND s.published = 1) AS service_categories,
           (SELECT id FROM portfolio_items i WHERE i.creator_id = p.user_id AND i.published = 1
-            ORDER BY position, created_at LIMIT 1) AS cover_id
+            ORDER BY position, created_at LIMIT 1) AS cover_id,
+          (SELECT COUNT(*) FROM bookings k WHERE k.creator_id = p.user_id AND k.status = 'approved') AS completed_jobs,
+          (SELECT AVG(rating) FROM reviews r WHERE r.creator_id = p.user_id) AS rating,
+          (SELECT COUNT(*) FROM reviews r WHERE r.creator_id = p.user_id) AS review_count
         FROM creator_profiles p WHERE p.published = 1
           AND (lower(p.display_name) LIKE ? OR lower(p.discipline) LIKE ? OR lower(p.location) LIKE ?)
-        ORDER BY p.updated_at DESC LIMIT 100`).all(term, term, term)
-        .map((row) => ({
-          handle: String(row.handle),
-          avatarUrl: demoAvatarUrl(String(row.user_id)),
-          idVerified: isIdVerified(String(row.user_id)),
-          displayName: String(row.display_name),
-          discipline: String(row.discipline),
-          location: String(row.location),
-          fromPriceCents: row.from_cents === null ? null : Number(row.from_cents),
-          coverUrl: row.cover_id ? publicMediaUrl(String(row.cover_id)) : null,
-        }));
+        LIMIT 500`).all(term, term, term);
+      let cards = rows.map((row) => ({
+        handle: String(row.handle),
+        avatarUrl: demoAvatarUrl(String(row.user_id)),
+        idVerified: isIdVerified(String(row.user_id)),
+        displayName: String(row.display_name),
+        discipline: String(row.discipline),
+        location: String(row.location),
+        category: String(row.category ?? ""),
+        categories: [...new Set([String(row.category ?? ""), ...String(row.service_categories ?? "").split(",")].filter(Boolean))],
+        province: String(row.province ?? ""),
+        fromPriceCents: row.from_cents === null ? null : Number(row.from_cents),
+        coverUrl: row.cover_id ? publicMediaUrl(String(row.cover_id)) : null,
+        completedJobs: Number(row.completed_jobs),
+        rating: row.rating === null ? null : Math.round(Number(row.rating) * 10) / 10,
+        reviewCount: Number(row.review_count),
+        updatedAt: String(row.updated_at),
+      }));
+      type Card = (typeof cards)[number];
+      if (isCategory(f.category)) cards = cards.filter((card) => card.categories.includes(f.category as string));
+      if (isProvince(f.province)) cards = cards.filter((card) => card.province === f.province);
+      if (f.verified === true || f.verified === "1" || f.verified === "true") cards = cards.filter((card) => card.idVerified);
+      const maxPrice = Number(f.maxPriceCents);
+      if (Number.isFinite(maxPrice) && maxPrice > 0) {
+        cards = cards.filter((card) => card.fromPriceCents !== null && card.fromPriceCents <= maxPrice);
+      }
+      const byRating = (a: Card, b: Card) => (b.rating ?? 0) - (a.rating ?? 0) || b.reviewCount - a.reviewCount || b.completedJobs - a.completedJobs;
+      const byNewest = (a: Card, b: Card) => b.updatedAt.localeCompare(a.updatedAt);
+      const sorters: Record<string, (a: Card, b: Card) => number> = {
+        rating: byRating,
+        jobs: (a, b) => b.completedJobs - a.completedJobs || byRating(a, b),
+        price: (a, b) => (a.fromPriceCents ?? Infinity) - (b.fromPriceCents ?? Infinity),
+        newest: byNewest,
+      };
+      // Default: trusted first (verified, then track record), so visitors meet proven creators first.
+      const trusted = (a: Card, b: Card) => Number(b.idVerified) - Number(a.idVerified) || byRating(a, b) || byNewest(a, b);
+      const sort = sorters[String(f.sort)] ?? trusted;
+      return cards.sort(sort).slice(0, 100).map(({ updatedAt: _updatedAt, ...card }) => card);
     },
 
     /** The bookable offer behind a public service (server-trusted price and terms). */

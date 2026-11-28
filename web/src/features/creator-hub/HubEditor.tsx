@@ -11,6 +11,7 @@ import {
   Button, CopyButton, EmptyState, ErrorState, Field, Modal, Notice, PageHead, PageLoader, StatusChip, useToast,
 } from "../../components/ui.tsx";
 import { HubView } from "./HubView.tsx";
+import { categories, provinces } from "../../lib/catalog.ts";
 
 type Tab = "profile" | "portfolio" | "services" | "publish";
 const imageName = /\.(png|jpe?g|webp|gif)$/i;
@@ -87,13 +88,15 @@ function ProfileForm({ profile, onSaved }: { profile: Profile | null; onSaved: (
     displayName: profile?.displayName ?? me?.displayName ?? "",
     discipline: profile?.discipline ?? "",
     location: profile?.location ?? "",
+    category: profile?.category ?? "",
+    province: profile?.province ?? "",
     bio: profile?.bio ?? "",
     links: profile?.links ?? [],
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (key: "handle" | "displayName" | "discipline" | "location" | "bio") =>
-    (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: event.target.value });
+  const set = (key: "handle" | "displayName" | "discipline" | "location" | "category" | "province" | "bio") =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [key]: event.target.value });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -128,6 +131,18 @@ function ProfileForm({ profile, onSaved }: { profile: Profile | null; onSaved: (
         </Field>
         <Field label="Where you work" optional>
           <input className="input" value={form.location} onChange={set("location")} maxLength={80} placeholder="Soweto, Johannesburg" />
+        </Field>
+        <Field label="Main category" hint="Clients filter the directory by this, and it decides which jobs you see first.">
+          <select className="select" value={form.category} onChange={set("category")}>
+            <option value="">Choose a category</option>
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
+          </select>
+        </Field>
+        <Field label="Province">
+          <select className="select" value={form.province} onChange={set("province")}>
+            <option value="">Choose a province</option>
+            {provinces.map((province) => <option key={province}>{province}</option>)}
+          </select>
         </Field>
       </div>
       <Field label="About you" hint="Two or three sentences about the work you do and who you do it for.">
@@ -391,7 +406,7 @@ function Services({ services, reload }: { services: Service[]; reload: () => voi
 function ServiceForm({ service, onClose, onSaved }: { service: Service | "new" | null; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const existing = service && service !== "new" ? service : null;
-  const blank = { title: "", price: "", description: "", deliverables: "", usageRights: "", turnaroundDays: "7", published: true };
+  const blank = { title: "", price: "", description: "", deliverables: "", usageRights: "", turnaroundDays: "7", category: "", published: true };
   const [form, setForm] = useState(blank);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -401,12 +416,12 @@ function ServiceForm({ service, onClose, onSaved }: { service: Service | "new" |
     setForm(existing ? {
       title: existing.title, price: (existing.priceCents / 100).toFixed(2), description: existing.description,
       deliverables: existing.deliverables, usageRights: existing.usageRights,
-      turnaroundDays: String(existing.turnaroundDays), published: Boolean(existing.published),
+      turnaroundDays: String(existing.turnaroundDays), category: existing.category ?? "", published: Boolean(existing.published),
     } : blank);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [service]);
 
-  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm({ ...form, [key]: event.target.value });
 
   async function submit(event: FormEvent) {
@@ -417,7 +432,7 @@ function ServiceForm({ service, onClose, onSaved }: { service: Service | "new" |
     setError("");
     const body = {
       title: form.title, priceCents, description: form.description, deliverables: form.deliverables,
-      usageRights: form.usageRights, turnaroundDays: Number(form.turnaroundDays), published: form.published,
+      usageRights: form.usageRights, turnaroundDays: Number(form.turnaroundDays), category: form.category, published: form.published,
     };
     try {
       if (existing) await api(`/hub/services/${existing.id}`, { method: "PUT", json: body });
@@ -445,6 +460,12 @@ function ServiceForm({ service, onClose, onSaved }: { service: Service | "new" |
             <input className="input" type="number" min={1} max={90} value={form.turnaroundDays} onChange={set("turnaroundDays")} />
           </Field>
         </div>
+        <Field label="Category" optional>
+          <select className="select" value={form.category} onChange={set("category")}>
+            <option value="">Same as my main category</option>
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
+          </select>
+        </Field>
         <Field label="What the client gets"><input className="input" value={form.deliverables} onChange={set("deliverables")} maxLength={300} placeholder="10 edited photos (landscape and vertical)" required /></Field>
         <Field label="Usage rights" hint="Where and for how long the client may use the work.">
           <input className="input" value={form.usageRights} onChange={set("usageRights")} maxLength={300} placeholder="Website and social media, 12 months" required />
@@ -473,7 +494,8 @@ function Publish({ data, reload }: { data: HubOwnView; reload: () => void }) {
   const url = `${window.location.origin}/c/${profile.handle}`;
   const preview: PublicHub = {
     handle: profile.handle, displayName: profile.displayName, discipline: profile.discipline, location: profile.location,
-    bio: profile.bio, links: profile.links, completedJobs: live?.completedJobs ?? 0,
+    bio: profile.bio, links: profile.links, completedJobs: live?.completedJobs ?? 0, reviews: live?.reviews,
+    category: profile.category, province: profile.province,
     avatarUrl: live?.avatarUrl ?? data.avatarUrl,
     items: data.items.filter((item) => item.published).map((item) => ({
       id: item.id, title: item.title, caption: item.caption, mediaUrl: `/api/hub/items/${item.id}/media`,

@@ -4,7 +4,7 @@ import { canBook, isAdmin, isCreator, isManager, useAuth } from "../lib/auth.tsx
 import type { Me } from "../lib/types.ts";
 import { Avatar } from "./Avatar.tsx";
 import {
-  AlertIcon, BriefcaseIcon, CheckCircleIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
+  AlertIcon, BriefcaseIcon, CheckCircleIcon, ClipboardIcon, HomeIcon, LogOutIcon, SearchIcon, ShieldIcon, SparklesIcon, UserIcon, WalletIcon,
 } from "./icons.tsx";
 import { PageLoader } from "./ui.tsx";
 import { Wordmark } from "./brand.tsx";
@@ -65,10 +65,11 @@ export function navFor(me: Me): NavItem[] {
   if (isCreator(me)) {
     return [
       { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
-      { to: "/app/vault", label: "Vault", icon: ShieldIcon, tab: true },
-      { to: "/app/hub", label: "Creator Hub", icon: UserIcon },
-      { to: "/app/studio", label: "Studio AI", icon: SparklesIcon },
+      { to: "/app/jobs", label: "Jobs", icon: SearchIcon, tab: true },
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
+      { to: "/app/hub", label: "Creator Hub", icon: UserIcon },
+      { to: "/app/vault", label: "Vault", icon: ShieldIcon },
+      { to: "/app/studio", label: "Studio AI", icon: SparklesIcon },
       { to: "/app/earnings", label: "Earnings", icon: WalletIcon, tab: true },
       verify,
     ];
@@ -77,9 +78,10 @@ export function navFor(me: Me): NavItem[] {
     return [
       { to: "/app", label: "Home", icon: HomeIcon, tab: true, end: true },
       { to: "/creators", label: "Find creators", icon: SearchIcon, tab: true },
-      ...(isManager(me) ? [{ to: "/app/studio", label: "Briefs", icon: SparklesIcon }] : []),
+      ...(isManager(me) ? [{ to: "/app/jobs", label: "Jobs", icon: ClipboardIcon, tab: true }] : []),
       { to: "/app/bookings", label: "Bookings", icon: BriefcaseIcon, tab: true },
-      { to: "/app/payments", label: "Payments", icon: WalletIcon, tab: true },
+      ...(isManager(me) ? [{ to: "/app/studio", label: "Briefs", icon: SparklesIcon }] : []),
+      { to: "/app/payments", label: "Payments", icon: WalletIcon, tab: !isManager(me) },
       verify,
     ];
   }
