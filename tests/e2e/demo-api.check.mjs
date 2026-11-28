@@ -34,6 +34,10 @@ test("the mentored car-wash booking leads to one counted purchase", async (t) =>
   const booking = await call("/bookings", { token: manager, body: { deadline }, status: 201 });
   const path = `/bookings/${booking.id}`;
   await call(path + "/campaign", { token: manager, status: 409 });
+  const earnings = () => call("/earnings", { method: "GET", token: creator });
+  assert.deepEqual(await earnings(), { status: "simulated", jobs: [], totals: [] });
+  await call(path + "/settlement", { method: "GET", token: manager, status: 409 });
+
   await call(path + "/accept", { token: creator });
   const file = { fileRef: "demo/car-wash-photos-v1" };
   await call(path + "/deliver", { token: creator, body: file, status: 409 });
@@ -41,6 +45,27 @@ test("the mentored car-wash booking leads to one counted purchase", async (t) =>
   await call(path + "/review-work", { token: mentor, body: file });
   await call(path + "/deliver", { token: creator, body: file });
   await call(path + "/approve", { token: manager });
+
+  const [job] = (await earnings()).jobs;
+  assert.equal(job.bookingId, booking.id);
+  assert.equal(job.status, "simulated");
+  assert.equal(job.agreedFeeCents - job.creatorFeeCents - job.mentorShareCents, job.creatorNetCents);
+  assert.equal(job.creatorNetCents, 36000);
+  await call("/bookings", { token: manager, body: { deadline }, status: 201 });
+  assert.equal((await earnings()).jobs.length, 1);
+  assert.deepEqual(await call("/earnings", { method: "GET", token: mentor }),
+    { status: "simulated", jobs: [], totals: [] });
+  const csv = await fetch(base + "/earnings.csv", { headers: { authorization: `Bearer ${creator}` } });
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get("content-disposition"), /^attachment/);
+  assert.match(await csv.text(), /"total","simulated","","","","ZAR",50000,5000,9000,36000,1/);
+  assert.equal((await fetch(base + "/earnings.csv")).status, 401);
+  assert.equal((await fetch(base + "/earnings.csv", { headers: { authorization: `Bearer ${cashier}` } })).status, 403);
+  assert.deepEqual(await call(path + "/settlement", { method: "GET", token: manager }), {
+    status: "simulated", currency: "ZAR", agreedFeeCents: 50000, simulatedChargeCents: 55000,
+  });
+  await call(path + "/settlement", { method: "GET", token: otherCashier, status: 403 });
+
 
   const campaign = await call(path + "/campaign", { token: manager, status: 201 });
   const offerPath = `/campaigns/${campaign.id}`;
