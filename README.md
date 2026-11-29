@@ -1,104 +1,78 @@
 # Rebook
 
-Rebook helps independent creatives **build, protect and grow** a creative business:
+**Learn, create and protect.**
 
-1. **Creator Vault**: a private, portable archive of original work. Every file gets a server-recorded upload time and SHA-256 fingerprint, and the whole archive can be exported at any time.
-2. **Creator Hub**: a public profile and portfolio that doesn't depend on any social media account. Work is published from the Vault only with explicit permission, as a separate copy.
-3. **Studio AI**: production plans and per-platform captions for creators, and briefs for businesses. It uses Gemini, with an editable template when AI is unavailable.
-4. **Connect**: businesses and individual clients book a service from a Creator Hub. Both sides see the same fee, scope, usage rights and deadline. The creator delivers through the Vault, and the client approves or asks for changes.
-5. **Earnings**: the creator's earnings record (fee − 10% platform fee = payout), exportable as CSV, and the client's record of what they paid.
+Rebook connects independent South African creatives with local businesses and individual clients. Creators can learn a skill, build a portfolio, keep their original work private and get booked. Businesses can find creators or post a brief and hire from the applicants.
 
-> **Payments are simulated.** No real money moves. All demo people and businesses are fictional.
+[Live demo](https://rebook-nine-phi.vercel.app/) · [Browse creators](https://rebook-nine-phi.vercel.app/creators) · [Explore the Academy](https://rebook-nine-phi.vercel.app/academy) · [Demo script](docs/rebook/demo-script.md)
 
-Docs: [system analysis](docs/rebook/system-analysis.md) · [system design](docs/rebook/system-design.md) · [design guidelines](docs/rebook/design-guidelines.md) · [demo script](docs/rebook/demo-script.md) · [pilot proposal](docs/rebook/pilot-proposal.md)
+> **Hackathon demo.** Demo people and businesses are fictional. Fees, payments, payouts and earnings are simulated. No money moves through Rebook.
 
-## Quick start
+## What you can do
 
-Requires **Node 24+**.
+| Feature | What it does |
+|---|---|
+| **Academy** | Browse free courses, complete a practical task, and earn a badge after instructor review. Eligible creators can submit courses for admin review. |
+| **Creator Hub** | Publish a portfolio and priced services. Public portfolio items are images. Signed-in visitors can privately report copied work for admin review. |
+| **Creator Vault** | Keep originals in a private archive, export them, and check their recorded upload times and SHA-256 fingerprints. A fingerprint identifies file bytes and does not prove authorship. |
+| **Studio AI** | Draft a shoot plan, platform captions or a business brief with Gemini. An editable template is available when Gemini is unavailable. |
+| **Marketplace** | Search for creators, post a job, invite or hire a creator, record the fee and usage rights, deliver files, request changes, and leave a review after the job. |
+| **Creator matching** | Describe a job and get suggested creators and reasons for the match. Rebook can fall back to its own ranking when Gemini is unavailable. |
+| **Accounts and trust** | Sign in with Google or email and password. Regular users accept the demo terms before entering the workspace. The demo includes contact and identity review flows. |
+
+## Try the demo
+
+Open [Sign in](https://rebook-nine-phi.vercel.app/signin) and choose a fictional account under **Demo profiles**.
+
+| Profile | Try this |
+|---|---|
+| **Sipho Dlamini** | Open Dlamini Car Wash’s dashboard, write a campaign brief, or post a job and invite a creator. |
+| **Thando Mokoena** | View a photography portfolio, manage Vault files, or apply for a job. |
+| **Naledi Khumalo** | Explore an audio-production portfolio or find her by searching for a car-wash jingle in creator matching. |
+| **Sizwe Ndlovu** | Open the Academy as a learner and explore the course workflow. |
+| **Lerato Nkosi** | Browse and book a service as an individual client. |
+
+## Run locally
+
+Use **Node.js 24** and npm. From the repository root:
 
 ```sh
-npm install
-npm run dev          # seeds demo data on first run, starts the API (:3000) and the web app (:5173)
+npm ci
+npm run dev
 ```
 
-Open <http://localhost:5173>. Create an account, or use **Demo profiles** on the sign-in page:
+Open [localhost:5173](http://localhost:5173). The dev command seeds the fictional data, starts the API on port 3000 by default and runs the Vite frontend.
 
-| Demo profile | Role |
-|---|---|
-| Thando Mokoena | Creator with a published Hub (`/c/thando-visuals`) |
-| Naledi Khumalo | Creator (`/c/naledi-sound`) |
-| Sipho Dlamini | Manager of Dlamini Car Wash (books creators, writes briefs) |
-| Lerato Nkosi | Individual client |
-| Car wash cashier / Other shop cashier | Campaign add-on (API only for now) |
+For optional configuration, copy `.env.example` to `.env`. Use `GEMINI_API_KEY` for live Gemini calls and `GOOGLE_CLIENT_ID` for Google sign-in. To test the Google popup locally, register the exact frontend origin in the OAuth Web client’s **Authorised JavaScript origins** and leave redirect URIs blank for this flow. Keep keys in the server environment.
 
-### Studio AI
-
-Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to use Gemini. With no key, or with `AI_DISABLED=1`, Studio AI uses the editable template and shows a notice, and the rest of the flow works the same.
-
-## Commands
+### Commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | API with auto-restart plus the Vite dev server |
-| `npm run build` | Builds the web app into `web/dist` |
-| `npm start` | Serves the API and the built app on one port (`PORT`, default 3000) |
-| `npm run db:seed` | Adds the fictional demo data if it's missing (safe to re-run) |
-| `npm run db:reset` | Deletes the local database and uploads, then seeds again (use between rehearsals) |
-| `npm test` | Unit checks and the full HTTP journey against an in-memory database |
-| `npm run test:e2e` | The core journey in a phone-sized browser (Playwright; run `npm run build` first, and `npx playwright install chromium` once) |
-| `npm run typecheck` | TypeScript checks for the API and the web app |
+| `npm run typecheck` | Checks TypeScript for the API and frontend. |
+| `npm test` | Runs unit and HTTP integration tests. |
+| `npm run build` | Builds the web app into `web/dist`. |
+| `npm run test:e2e` | Runs Playwright browser tests. Build first and run `npx playwright install chromium` once. |
+| `npm start` | Serves the API and built web app on one port. |
+| `npm run db:seed` | Adds or refreshes fictional demo data. Safe to rerun. |
+| `npm run db:reset` | Deletes the configured database and uploads, then reseeds. Use only on disposable local data. |
 
-## Deploy (Vercel + Render)
+## Deployment
 
-The website is served by **Vercel**. The API, database and uploads run on **Render** with a persistent disk. Vercel forwards `/api/*` to Render, so visitors only ever see the Vercel address, and sign-in cookies stay on one domain. The Gemini key lives only on Render.
+**Vercel** serves the React frontend and forwards `/api/*` to **Render**. Render runs the Node API and stores SQLite data and uploaded files on a persistent disk at `/data`.
 
-1. **Render (API):** New > Blueprint > choose this repo. `render.yaml` creates `rebook-api` (Docker, Starter plan, 1 GB disk at `/data`). When asked, paste `GEMINI_API_KEY`. On first start it loads the fictional demo data. Check `https://rebook-api.onrender.com/api/health`.
-2. **Vercel (website):** import the repo and keep the defaults that `vercel.json` sets (build `npm run build`, output `web/dist`). Vercel needs no environment variables. If your Render service URL differs from `rebook-api.onrender.com`, update the `/api` rewrite in `vercel.json`.
-3. **After the hackathon:** set `DEMO_MODE=0` on Render so the password-free demo profiles disappear.
+1. Create the Render service from [the Blueprint](render.yaml). Configure server-side values there, including the Gemini API key and Google OAuth client ID where needed.
+2. Import the repository in Vercel. [The Vercel config](vercel.json) builds the site and rewrites API requests. Update the rewrite if your Render service has a different hostname.
+3. Check the [API health endpoint](https://rebook-nine-phi.vercel.app/api/health) and confirm that the Google OAuth client lists the deployed frontend origin.
 
-| Render setting | Purpose |
+`DEMO_MODE=1` enables fictional profiles for the hackathon. Optional creator publishing review uses `CREATOR_REVIEW_ENABLED=1` and comma-separated regular account IDs in `CREATOR_REVIEWER_IDS`. Reviewers use `/app/review-queue`. With creator permission, reviewers can request a Gemini transcript, English translation and suggested flags for supported video samples. A person makes the decision. Review samples stay private.
+
+## Repository guide
+
+| Path | Contents |
 |---|---|
-| `GEMINI_API_KEY` | Studio AI. Without it, Studio uses the editable template |
-| `DEMO_MODE` | `1` shows the fictional demo profiles |
-| `TRUST_PROXY` | `1` behind Vercel/Render, so rate limits count each visitor rather than the proxy |
-| `STUDIO_DRAFTS_PER_HOUR` | Per-user Studio limit, protecting the shared Gemini quota (default 20) |
-| `DATA_DIR` | Where SQLite and uploads live (the Render disk, `/data`) |
-
-You can also run the container anywhere: `docker build -t rebook . && docker run -p 3000:3000 -v rebook-data:/data -e DEMO_MODE=1 rebook`.
-
-## Layout
-
-| Path | Responsibility |
-|---|---|
-| `web/` | React + TypeScript app (Vite). `src/features/*` mirror the API domains, and `src/components` holds the design system |
-| `api/server.mjs`, `api/routes/` | HTTP: sessions, CSRF check, validation and response shaping |
-| `api/domains/` | Business rules: accounts, vault, creators (Hub), studio, marketplace (booking), payments (settlement), campaigns |
-| `api/adapters/` | SQLite (`node:sqlite`), file storage and Gemini |
-| `db/migrations`, `db/seeds` | Schema and fictional seed data |
-| `tests/` | `unit`, `integration` (HTTP) and `e2e` (browser) |
-
-### Sign in with Google
-
-Create a Google OAuth Web application and register the frontend origin in
-**Authorised JavaScript origins**. For the deployed app, use
-`https://rebook-nine-phi.vercel.app`. For local development, add the exact origin
-you open in the browser. The popup flow does not use a registered redirect URI.
-
-Set `GOOGLE_CLIENT_ID` in Render's API environment or in your local `.env`.
-Rebook verifies the Google credential on the API and creates its own session.
-Existing email/password accounts continue signing in with their password.
-
-### Creator onboarding and review
-
-Get each reviewer’s `userId` from `/api/auth/me` while signed in to a regular
-Rebook account. Set the comma-separated IDs in `CREATOR_REVIEWER_IDS` and set
-`CREATOR_REVIEW_ENABLED=1` on the API. Creators can open the Q&A from Creator Hub.
-Reviewers open `/app/review-queue`. Demo profiles cannot act as reviewers.
-
-Creators can prepare private drafts, then request approval with a sample. Existing
-public work stays accessible. When enabled, new publishing by regular creators
-requires approval. Vault uploads still use the existing file and quota limits.
-Reviewers can send opted-in MP4 or WebM samples to Gemini for timestamped transcript
-segments, English translation and suggested flags. Reviewers make all decisions
-and can review manually when Gemini is unavailable. Video samples stay private;
-public portfolio items are still images.
+| [`web/`](web/) | React and TypeScript frontend built with Vite. |
+| [`api/`](api/) | HTTP routes, business rules, and adapters for SQLite, file storage and Gemini. |
+| [`db/`](db/) | Schema migrations and fictional demo seeds. |
+| [`tests/`](tests/) | Unit, HTTP integration and Playwright browser tests. |
+| [`docs/rebook/`](docs/rebook/) | System analysis and design, design guidelines, pilot proposal, and demo script. |
