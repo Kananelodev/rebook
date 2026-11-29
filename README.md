@@ -102,3 +102,11 @@ Reviewers can send opted-in MP4 or WebM samples to Gemini for timestamped transc
 segments, English translation and suggested flags. Reviewers make all decisions
 and can review manually when Gemini is unavailable. Video samples stay private;
 public portfolio items are still images.
+
+### Hosted admin access
+
+Demo admins are limited to development. On Render, set `REBOOK_ADMIN_IDS` to a
+comma-separated list of trusted regular Rebook account IDs. Each administrator
+can find their own `userId` at `/api/auth/me` after signing in. Changing the
+allowlist takes effect after the service restarts. Keep public demo accounts on
+fictional data.

@@ -28,6 +28,7 @@ export function loadConfig(overrides = {}) {
     uploadsDir: resolve(dataDir, "uploads"),
     webDist: resolve(repoRoot, "web/dist"),
     // The seeded fictional profiles can be picked without a password only in demo mode.
+    adminIds: (process.env.REBOOK_ADMIN_IDS || "").split(",").map((id) => id.trim()).filter(Boolean),
     demoMode: flag("DEMO_MODE", !production),
     // Behind Vercel/Render, the visitor's address is the first X-Forwarded-For entry.
     trustProxy: flag("TRUST_PROXY"),

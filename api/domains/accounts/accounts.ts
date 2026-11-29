@@ -118,16 +118,26 @@ export interface Session {
   actor: Actor;
 }
 
-export function createAccounts(db: Db, { demoMode = false } = {}) {
+export function createAccounts(db: Db, {
+  demoMode = false,
+  allowDemoAdmin = true,
+  adminIds = [] as readonly string[],
+} = {}) {
+  function canUseDemo(roles: readonly Role[]): boolean {
+    return demoMode && (allowDemoAdmin || !roles.includes("admin"));
+  }
+
   function loadActor(userId: string): Actor | undefined {
-    const user = db.prepare("SELECT id, display_name, roles FROM users WHERE id = ?").get(userId);
+    const user = db.prepare("SELECT id, display_name, roles, is_demo FROM users WHERE id = ?").get(userId);
     if (!user) return undefined;
+    const roles: Role[] = JSON.parse(String(user.roles));
+    if (!user.is_demo && adminIds.includes(userId) && !roles.includes("admin")) roles.push("admin");
     const memberships = db.prepare(`SELECT m.business_id, m.role, b.name FROM memberships m
       JOIN businesses b ON b.id = m.business_id WHERE m.user_id = ? ORDER BY b.name`).all(userId);
     return {
       userId: String(user.id),
       displayName: String(user.display_name),
-      roles: JSON.parse(String(user.roles)),
+      roles,
       memberships: memberships.map((row) => ({
         businessId: String(row.business_id),
         businessName: String(row.name),
@@ -206,15 +216,17 @@ export function createAccounts(db: Db, { demoMode = false } = {}) {
       if (!demoMode) throw new AccountError("NOT_FOUND", "Demo profiles are turned off.");
       return db.prepare("SELECT id, display_name, roles FROM users WHERE is_demo = 1 ORDER BY created_at, display_name")
         .all().map((row) => ({
-          userId: String(row.id), displayName: String(row.display_name), roles: JSON.parse(String(row.roles)),
-        }));
+          userId: String(row.id), displayName: String(row.display_name), roles: JSON.parse(String(row.roles)) as Role[],
+        })).filter((profile) => canUseDemo(profile.roles));
     },
 
     signInDemo(userId: unknown, now = Date.now()): Session {
       if (!demoMode) throw new AccountError("NOT_FOUND", "Demo profiles are turned off.");
       const user = typeof userId === "string" &&
-        db.prepare("SELECT id FROM users WHERE id = ? AND is_demo = 1").get(userId);
-      if (!user) throw new AccountError("UNAUTHENTICATED", "That demo profile does not exist.");
+        db.prepare("SELECT id, roles FROM users WHERE id = ? AND is_demo = 1").get(userId);
+      if (!user || !canUseDemo(JSON.parse(String(user.roles)))) {
+        throw new AccountError("UNAUTHENTICATED", "That demo profile does not exist.");
+      }
       return startSession(String(user.id), now);
     },
 
@@ -227,7 +239,11 @@ export function createAccounts(db: Db, { demoMode = false } = {}) {
         throw new AccountError("UNAUTHENTICATED", "Sign in to continue.");
       }
       const actor = loadActor(String(session.user_id));
-      if (!actor) throw new AccountError("UNAUTHENTICATED", "Sign in to continue.");
+      const demo = actor && db.prepare("SELECT is_demo FROM users WHERE id = ?").get(actor.userId)?.is_demo;
+      if (!actor || (demo && !canUseDemo(actor.roles))) {
+        db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenDigest(token!));
+        throw new AccountError("UNAUTHENTICATED", "Sign in to continue.");
+      }
       return actor;
     },
 

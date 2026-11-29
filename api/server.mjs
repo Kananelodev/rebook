@@ -75,7 +75,7 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   db ??= openDb(config.dbFile);
   store ??= createDiskStore(config.uploadsDir);
   ai ??= createGeminiClient(config.ai, (message) => log.warn(message));
-  const accounts = createAccounts(db, { demoMode: config.demoMode });
+  const accounts = createAccounts(db, { demoMode: config.demoMode, allowDemoAdmin: !config.production, adminIds: config.adminIds });
   const terms = createTerms(db);
   const vault = createVault(db, store);
   const trust = createTrust(db, store, messenger ?? createLogMessenger((line) => log.warn(line)), { demoMode: config.demoMode });

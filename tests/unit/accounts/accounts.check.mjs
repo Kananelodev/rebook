@@ -94,3 +94,25 @@ test("Google onboarding uses the existing session and keeps the account linked t
   }), { code: "CONFLICT" });
   assert.equal(accounts.signIn("password@example.com", "password1").actor.displayName, "Existing");
 });
+
+test("hosted demo sessions cannot grant admin access and only regular allowlisted accounts gain it", () => {
+  const { db, accounts } = testWorld();
+  db.prepare("INSERT INTO users (id, display_name, roles, is_demo, created_at) VALUES (?, ?, ?, 1, ?)")
+    .run("demo-admin", "Demo admin", '["admin"]', new Date().toISOString());
+  const oldAdmin = accounts.signInDemo("demo-admin");
+  const demoCreator = accounts.signInDemo("thando");
+  const regular = accounts.signUp({
+    email: "team@example.com", password: "a-good-password", displayName: "Team", accountType: "client",
+  });
+  const hosted = createAccounts(db, {
+    demoMode: true, allowDemoAdmin: false, adminIds: [regular.actor.userId, "thando"],
+  });
+  assert.ok(!hosted.listDemoProfiles().some((profile) => profile.roles.includes("admin")));
+  assert.throws(() => hosted.signInDemo("demo-admin"), unauthenticated);
+  assert.throws(() => hosted.authenticate(oldAdmin.token), unauthenticated);
+  assert.throws(() => accounts.authenticate(oldAdmin.token), unauthenticated);
+  assert.ok(!hosted.authenticate(demoCreator.token).roles.includes("admin"));
+  assert.ok(hosted.authenticate(regular.token).roles.includes("admin"));
+  assert.ok(!accounts.authenticate(regular.token).roles.includes("admin"));
+  assert.throws(() => createAccounts(db).authenticate(demoCreator.token), unauthenticated);
+});
