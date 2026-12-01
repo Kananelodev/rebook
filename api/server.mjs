@@ -79,7 +79,7 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const terms = createTerms(db);
   const vault = createVault(db, store);
   const trust = createTrust(db, store, messenger ?? createLogMessenger((line) => log.warn(line)), { demoMode: config.demoMode });
-  const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled });
+  const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled, hideSamples: !config.demoMode });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
   const jobs = createJobs(db, bookings, trust);

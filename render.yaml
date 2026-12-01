@@ -22,7 +22,7 @@ services:
       - key: GEMINI_FALLBACK_MODELS
         value: gemini-3.1-flash-lite,gemini-3.8-flash
       - key: DEMO_MODE
-        value: "1"           # fictional demo profiles for the hackathon; set to 0 afterwards
+        value: "0"           # demo profiles off: people sign in with Google or email. Never "1" in production.
       - key: TRUST_PROXY
         value: "1"           # requests arrive through Vercel and Render's proxies
       - key: STUDIO_DRAFTS_PER_HOUR

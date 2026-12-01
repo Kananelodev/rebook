@@ -118,3 +118,22 @@ test("public copies drop camera metadata such as GPS location", async () => {
   assert.equal(meta.exif, undefined);
   await assert.rejects(publicCopy(Buffer.from("not an image")), { code: "VALIDATION" });
 });
+
+test("outside demo mode, fictional sample creators are hidden from every public view", () => {
+  const world = testWorld();
+  world.db.prepare("UPDATE users SET is_demo = 0 WHERE id = 'naledi'").run();
+  const hub = createHub(world.db, world.store, world.vault, undefined, { hideSamples: true });
+  for (const [id, handle] of [["thando", "thando"], ["naledi", "naledi"]]) {
+    const actor = world.actor(id);
+    hub.saveProfile(actor, { handle, displayName: id, discipline: "Photographer", bio: "Hi", links: [] });
+    hub.addService(actor, { title: "Shoot", priceCents: 50000, deliverables: "10 photos", usageRights: "Web", published: true });
+    hub.setProfilePublished(actor, true);
+  }
+  assert.deepEqual(hub.listPublic().map((card) => card.handle), ["naledi"]);
+  assert.equal(hub.publicProfile("naledi").handle, "naledi");
+  assert.throws(() => hub.publicProfile("thando"), { code: "NOT_FOUND" });
+  const sampleService = world.db.prepare("SELECT id FROM services WHERE creator_id = 'thando'").get().id;
+  assert.throws(() => hub.publishedService("thando", String(sampleService)), { code: "NOT_FOUND" });
+  // Demo mode (the default) still shows them, labelled as samples.
+  assert.equal(createHub(world.db, world.store, world.vault).publicProfile("thando").sample, true);
+});
