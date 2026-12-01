@@ -23,7 +23,7 @@ A creator's professional identity and income history live on Rebook, not on a so
 
 ## Capabilities and Constraints
 Real in the MVP:
-- Email and password accounts as a creator, business or individual client; fictional demo profiles behind `DEMO_MODE`.
+- Google sign-in (verified email) or email and password, as a creator, business or individual client. Fictional demo profiles exist behind `DEMO_MODE` for local development and tests only; production runs with it off.
 - **Trust and verification (marketplace core):**
   - Email and phone codes. In demo mode the code is shown on screen, standing in for a real inbox and SMS.
   - **ID verification:** a valid SA ID number (checksum, age 18+) plus an ID photo and a selfie, **reviewed by a Rebook admin**. Documents are deleted after the decision.

@@ -177,7 +177,9 @@ export interface HubTrust {
 /** Without a trust service (unit tests, scripts) every creator counts as verified. */
 const openTrust: HubTrust = { isIdVerified: () => true };
 
-export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust, { reviewEnabled = false } = {}) {
+export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrust = openTrust, { reviewEnabled = false, hideSamples = false } = {}) {
+  // Outside demo mode the fictional seeded creators stay in the database but are never shown publicly.
+  const notSample = (col: string) => hideSamples ? ` AND NOT EXISTS (SELECT 1 FROM users su WHERE su.id = ${col} AND su.is_demo = 1)` : "";
   const isIdVerified = (userId: string) => trust.isIdVerified(userId);
   const reviews = createReviews(db);
   /** Creator review (when enabled): a reviewer has approved this creator's work before anything goes public. */
@@ -430,7 +432,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
      * fingerprints, follower counts or unpublished work.
      */
     publicProfile(handle: string) {
-      const row = db.prepare("SELECT * FROM creator_profiles WHERE handle = ? AND published = 1").get(handle);
+      const row = db.prepare(`SELECT * FROM creator_profiles p WHERE handle = ? AND published = 1${notSample("p.user_id")}`).get(handle);
       if (!row) throw new HubError("NOT_FOUND", "That creator page does not exist or is not public.");
       const profile = toProfile(row);
       const items = db.prepare(`SELECT id, title, caption FROM portfolio_items
@@ -499,7 +501,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
           (SELECT COUNT(*) FROM submissions a JOIN courses c ON c.id = a.course_id
             WHERE a.learner_id = p.user_id AND a.status = 'passed' AND c.status = 'published') AS academy_badges
         FROM creator_profiles p WHERE p.published = 1
-          AND (lower(p.display_name) LIKE ? OR lower(p.discipline) LIKE ? OR lower(p.location) LIKE ?)
+          AND (lower(p.display_name) LIKE ? OR lower(p.discipline) LIKE ? OR lower(p.location) LIKE ?)${notSample("p.user_id")}
         LIMIT 500`).all(term, term, term);
       let cards = rows.map((row) => ({
         handle: String(row.handle),
@@ -546,7 +548,7 @@ export function createHub(db: Db, store: BlobStore, vault: Vault, trust: HubTrus
     publishedService(handle: string, serviceId: string) {
       const row = db.prepare(`SELECT s.*, p.user_id AS owner FROM services s
         JOIN creator_profiles p ON p.user_id = s.creator_id
-        WHERE p.handle = ? AND p.published = 1 AND s.id = ? AND s.published = 1`).get(handle, serviceId);
+        WHERE p.handle = ? AND p.published = 1 AND s.id = ? AND s.published = 1${notSample("p.user_id")}`).get(handle, serviceId);
       if (!row) throw new HubError("NOT_FOUND", "That service is not available.");
       return { creatorId: String(row.owner), service: toService(row) };
     },

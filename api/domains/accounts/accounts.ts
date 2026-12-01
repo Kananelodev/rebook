@@ -165,7 +165,11 @@ export function createAccounts(db: Db, { demoMode = false } = {}) {
     transaction(db, () => {
       db.prepare(`INSERT INTO users (id, email, password_hash, display_name, roles, created_at)
         VALUES (?, ?, ?, ?, ?, ?)`).run(userId, email, passwordHash, displayName, JSON.stringify(roles), createdAt);
-      if (googleSubject) db.prepare("INSERT INTO google_identities (subject, user_id) VALUES (?, ?)").run(googleSubject, userId);
+      if (googleSubject) {
+        db.prepare("INSERT INTO google_identities (subject, user_id) VALUES (?, ?)").run(googleSubject, userId);
+        // The route only accepts Google identities whose email Google has verified.
+        db.prepare("UPDATE users SET email_verified_at = ? WHERE id = ?").run(createdAt, userId);
+      }
       if (accountType === "business") {
         const businessId = randomUUID();
         db.prepare("INSERT INTO businesses (id, name, created_at) VALUES (?, ?, ?)").run(businessId, businessName, createdAt);
