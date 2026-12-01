@@ -141,3 +141,17 @@ test("the practical task goes to the learner's Vault; the instructor passes it a
   ctx.academy.withdraw(thando, live.id);
   assert.deepEqual(hub.listPublic({ academy: "1" }), []);
 });
+
+test("outside demo mode, courses by fictional sample instructors are hidden, except for learners already enrolled", () => {
+  const ctx = setup();
+  const sample = published(ctx);
+  ctx.academy.enrol(ctx.actor("lerato"), sample.id);
+  ctx.db.prepare("UPDATE users SET is_demo = 0 WHERE id IN ('naledi', 'lerato')").run();
+  const live = createAcademy(ctx.db, ctx.vault, ctx.trust, { hideSamples: true });
+  assert.deepEqual(live.catalogue(), []);
+  assert.throws(() => live.view(ctx.actor("naledi"), sample.id), { code: "NOT_FOUND" });
+  assert.throws(() => live.view(undefined, sample.id), { code: "NOT_FOUND" });
+  assert.throws(() => live.enrol(ctx.actor("naledi"), sample.id), { code: "NOT_FOUND" });
+  assert.equal(live.view(ctx.actor("lerato"), sample.id).enrolled, true, "an enrolled learner keeps access");
+  assert.equal(ctx.academy.catalogue().length, 1, "demo mode still lists it");
+});

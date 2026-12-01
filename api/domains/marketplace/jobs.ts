@@ -91,7 +91,11 @@ const toApplication = (row: Record<string, unknown>) => ({
 export type Job = ReturnType<typeof toJob>;
 export type Application = ReturnType<typeof toApplication>;
 
-export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
+export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust, { hideSamples = false } = {}) {
+  // Outside demo mode, work posted by the fictional seeded people stays in the database but is never shown publicly.
+  const isSampleUser = (userId: string) =>
+    hideSamples && Boolean(db.prepare("SELECT 1 FROM users WHERE id = ? AND is_demo = 1").get(userId));
+  const notSample = hideSamples ? " AND NOT EXISTS (SELECT 1 FROM users su WHERE su.id = j.created_by AND su.is_demo = 1)" : "";
   const jobSelect = `SELECT j.*, b.name AS business_name,
       (SELECT COUNT(*) FROM job_applications a WHERE a.job_id = j.id AND a.status <> 'withdrawn') AS application_count
     FROM jobs j JOIN businesses b ON b.id = j.business_id`;
@@ -148,7 +152,7 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
       const params: string[] = [];
       if (isCategory(filters.category)) { where.push("j.category = ?"); params.push(filters.category); }
       if (isProvince(filters.province)) { where.push("j.province = ?"); params.push(filters.province); }
-      return db.prepare(`${jobSelect} WHERE ${where.join(" AND ")} ORDER BY j.created_at DESC LIMIT 100`).all(...params).map(toJob);
+      return db.prepare(`${jobSelect} WHERE ${where.join(" AND ")}${notSample} ORDER BY j.created_at DESC LIMIT 100`).all(...params).map(toJob);
     },
 
     /** Jobs posted by the actor's businesses. */
@@ -163,7 +167,7 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
     view(actor: Actor, id: string) {
       const job = loadJob(id);
       const manager = isJobManager(actor, job);
-      if (!manager && job.status !== "open" && !db.prepare("SELECT 1 FROM job_applications WHERE job_id = ? AND creator_id = ?").get(id, actor.userId)) {
+      if (!manager && (job.status !== "open" || isSampleUser(String(db.prepare("SELECT created_by FROM jobs WHERE id = ?").get(id)!.created_by))) && !db.prepare("SELECT 1 FROM job_applications WHERE job_id = ? AND creator_id = ?").get(id, actor.userId)) {
         throw new JobError("NOT_FOUND", "That job is no longer open.");
       }
       const applications = manager
@@ -185,6 +189,7 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
       requireRole(actor, "creator");
       if (!trust.isIdVerified(actor.userId)) throw new JobError("FORBIDDEN", "Verify your ID before applying for jobs.");
       const job = loadJob(jobId);
+      if (isSampleUser(String(db.prepare("SELECT created_by FROM jobs WHERE id = ?").get(jobId)!.created_by))) throw new JobError("NOT_FOUND", "That job does not exist.");
       if (job.status !== "open") throw new JobError("INVALID_TRANSITION", "This job is no longer open.");
       if (isJobManager(actor, job)) throw new JobError("VALIDATION", "You can't apply to your own job.");
       const existing = db.prepare("SELECT * FROM job_applications WHERE job_id = ? AND creator_id = ?").get(jobId, actor.userId);
@@ -288,7 +293,7 @@ export function createJobs(db: Db, bookings: BookingStore, trust: JobTrust) {
     /** Open jobs the creator was invited to and hasn't applied for yet. */
     invitations(actor: Actor): Job[] {
       return db.prepare(`${jobSelect} JOIN job_invites i ON i.job_id = j.id
-        WHERE i.creator_id = ? AND j.status = 'open'
+        WHERE i.creator_id = ? AND j.status = 'open'${notSample}
           AND NOT EXISTS (SELECT 1 FROM job_applications a WHERE a.job_id = j.id AND a.creator_id = i.creator_id AND a.status <> 'withdrawn')
         ORDER BY i.created_at DESC`).all(actor.userId).map(toJob);
     },
