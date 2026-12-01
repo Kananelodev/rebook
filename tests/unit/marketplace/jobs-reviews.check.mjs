@@ -156,3 +156,14 @@ test("the directory filters by category, province, verification and price, and p
   assert.equal(hub.publicProfile("thando").reviews.count, 0);
   assert.equal(hub.publicProfile("thando").province, "Gauteng");
 });
+
+test("outside demo mode, jobs posted by fictional sample businesses are hidden and can't be applied for", () => {
+  const { db, bookings, trust, jobs, actor } = setup();
+  const sample = jobs.post(actor("dlamini"), jobInput);
+  db.prepare("UPDATE users SET is_demo = 0 WHERE id = 'naledi'").run();
+  const live = createJobs(db, bookings, trust, { hideSamples: true });
+  assert.deepEqual(live.listOpen(), []);
+  assert.throws(() => live.view(actor("naledi"), sample.id), { code: "NOT_FOUND" });
+  assert.throws(() => live.apply(actor("naledi"), sample.id, { note: "Hi", quoteCents: 100000 }), { code: "NOT_FOUND" });
+  assert.deepEqual(jobs.listOpen().map((job) => job.id), [sample.id], "demo mode still lists it");
+});

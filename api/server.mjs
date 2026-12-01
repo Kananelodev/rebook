@@ -82,10 +82,10 @@ export function createApp({ config = loadConfig(), db, store, ai, messenger, log
   const hub = createHub(db, store, vault, trust, { reviewEnabled: config.creatorReviewEnabled, hideSamples: !config.demoMode });
   const studio = createStudio(db, ai, (message) => log.warn(message));
   const bookings = createBookingStore(db);
-  const jobs = createJobs(db, bookings, trust);
+  const jobs = createJobs(db, bookings, trust, { hideSamples: !config.demoMode });
   const reviews = createReviews(db);
   const matching = createMatching(hub, ai, (message) => log.warn(message));
-  const academy = createAcademy(db, vault, trust);
+  const academy = createAcademy(db, vault, trust, { hideSamples: !config.demoMode });
   // D7 campaign add-on: redemption state is in memory for now (resets on restart).
   const campaigns = { redemptions: new DemoRedemptions(), byBooking: new Map(), purchases: new Map() };
   const services = { config, db, accounts, vault, hub, studio, bookings, campaigns, ai, trust, jobs, reviews, matching, academy, terms };

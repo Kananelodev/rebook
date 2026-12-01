@@ -99,7 +99,10 @@ export type Course = ReturnType<typeof toCourse>;
 export type Lesson = ReturnType<typeof toLesson>;
 export type Submission = ReturnType<typeof toSubmission>;
 
-export function createAcademy(db: Db, vault: Vault, trust: AcademyTrust) {
+export function createAcademy(db: Db, vault: Vault, trust: AcademyTrust, { hideSamples = false } = {}) {
+  // Outside demo mode, work posted by the fictional seeded people stays in the database but is never shown publicly.
+  const isSampleUser = (userId: string) =>
+    hideSamples && Boolean(db.prepare("SELECT 1 FROM users WHERE id = ? AND is_demo = 1").get(userId));
   const courseSelect = `SELECT c.*, u.display_name AS instructor_name, p.handle AS instructor_handle,
       (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
       (SELECT COUNT(*) FROM enrolments e WHERE e.course_id = c.id) AS learner_count,
@@ -125,7 +128,10 @@ export function createAcademy(db: Db, vault: Vault, trust: AcademyTrust) {
   /** Published courses are public; drafts are visible to their instructor and admins only. */
   function visible(actor: Actor | undefined, id: string): Course {
     const course = load(id);
-    const allowed = course.status === "published" || (actor && (actor.userId === course.instructorId || isAdmin(actor)));
+    const owner = Boolean(actor && (actor.userId === course.instructorId || isAdmin(actor)));
+    // A sample course stays readable only for learners who already enrolled in it.
+    const shown = !isSampleUser(course.instructorId) || Boolean(actor && isEnrolled(actor.userId, id));
+    const allowed = owner || (course.status === "published" && shown);
     if (!allowed) throw new AcademyError("NOT_FOUND", "That course does not exist.");
     return course;
   }
@@ -215,7 +221,7 @@ export function createAcademy(db: Db, vault: Vault, trust: AcademyTrust) {
 
     catalogue(filters: { category?: unknown } = {}): Course[] {
       const params: string[] = [];
-      let where = "c.status = 'published'";
+      let where = "c.status = 'published'" + (hideSamples ? " AND u.is_demo = 0" : "");
       if (isCategory(filters.category)) { where += " AND c.category = ?"; params.push(filters.category); }
       return db.prepare(`${courseSelect} WHERE ${where} ORDER BY c.published_at DESC LIMIT 100`).all(...params).map(toCourse);
     },
@@ -238,7 +244,7 @@ export function createAcademy(db: Db, vault: Vault, trust: AcademyTrust) {
 
     enrol(actor: Actor, id: string, now = new Date()) {
       const course = load(id);
-      if (course.status !== "published") throw new AcademyError("NOT_FOUND", "That course does not exist.");
+      if (course.status !== "published" || isSampleUser(course.instructorId)) throw new AcademyError("NOT_FOUND", "That course does not exist.");
       if (course.instructorId === actor.userId) throw new AcademyError("VALIDATION", "You can't enrol in your own course.");
       db.prepare("INSERT OR IGNORE INTO enrolments (course_id, learner_id, created_at) VALUES (?, ?, ?)").run(id, actor.userId, now.toISOString());
       return this.view(actor, id);
